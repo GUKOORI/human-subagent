@@ -14,7 +14,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/store.test.mjs test/http-sidecar.test.mjs test/mcp-e2e.test.mjs",
     "web": "node mcp/server.mjs --web-only",
     "sidecar": "node sidecars/human_panel/server.mjs"
   }

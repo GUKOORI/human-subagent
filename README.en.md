@@ -1,5 +1,7 @@
 # Human Subagent for Antigravity (`human-subagent`)
 
+[![CI](https://github.com/GUKOORI/human-subagent/actions/workflows/ci.yml/badge.svg)](https://github.com/GUKOORI/human-subagent/actions/workflows/ci.yml)
+
 [简体中文](README.md) | **English**
 
 > Disguise the human user as a normal MCP subagent so your main AI agent can delegate tasks to **you**—complete with a 0–100 delegation bias slider, timed neon task cards, live `tok/s` telemetry, and a "How Big of an LLM Are You?" benchmark.

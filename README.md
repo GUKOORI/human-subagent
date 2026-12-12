@@ -1,5 +1,7 @@
 # 人类子 Agent · Human Subagent for Antigravity (`human-subagent`)
 
+[![CI](https://github.com/GUKOORI/human-subagent/actions/workflows/ci.yml/badge.svg)](https://github.com/GUKOORI/human-subagent/actions/workflows/ci.yml)
+
 **简体中文** | [English](README.en.md)
 
 > 把人类伪装成普通子 Agent 供主 Agent 委派任务——反客为主，让 AI 给人类派活，顺便测测你是多大的小模型！
