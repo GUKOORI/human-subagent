@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Human Subagent">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171D38"/>
+      <stop offset="100%" stop-color="#0B0F1F"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#7C8CFF"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+    <linearGradient id="sparkGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#F472B6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Safe ~10% margin container (14..114) -->
+  <rect x="14" y="14" width="100" height="100" rx="26" fill="url(#bgGrad)" stroke="url(#ringGrad)" stroke-width="4.5"/>
+
+  <!-- Cat ears + head outline (AI coordinator motif) -->
+  <path d="M38 56 L42 36 L55 46 Q64 43 73 46 L86 36 L90 56 C93 69 83 82 64 82 C45 82 35 69 38 56 Z"
+        fill="#1E274A" stroke="#EEF2FF" stroke-width="3.5" stroke-linejoin="round"/>
+
+  <!-- Neon visor / subagent headset band -->
+  <rect x="44" y="54" width="40" height="14" rx="7" fill="#0B0F1F" stroke="#38BDF8" stroke-width="2.5"/>
+  <!-- Glowing eyes inside visor -->
+  <circle cx="55" cy="61" r="3.4" fill="#38BDF8"/>
+  <circle cx="73" cy="61" r="3.4" fill="#F472B6"/>
+
+  <!-- Tiny cute cat mouth -->
+  <path d="M60 72 Q64 75.5 68 72" fill="none" stroke="#EEF2FF" stroke-width="2.5" stroke-linecap="round"/>
+
+  <!-- Human subagent shoulders / node link below -->
+  <path d="M44 98 C47 88 55 85 64 85 C73 85 81 88 84 98"
+        fill="none" stroke="url(#ringGrad)" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Delegation spark badge top-right -->
+  <path d="M97 27 L99.5 33.5 L106 36 L99.5 38.5 L97 45 L94.5 38.5 L88 36 L94.5 33.5 Z"
+        fill="url(#sparkGrad)"/>
+</svg>

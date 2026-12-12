@@ -1,0 +1,21 @@
+{
+  "command": "node",
+  "args": ["server.mjs"],
+  "restart_policy": "always",
+  "display_name": "人类子 Agent",
+  "description": "人类子 Agent 实时调度台：0-100 甩锅滑块、限时倒计时任务卡片、Ctrl+Enter 极速交卷、吞吐率 (tok/s) 与人类小模型段位实时监测。",
+  "has_web_ui": true,
+  "agent_permissions": {
+    "allows_user_interactions": true
+  },
+  "ui_config": {
+    "display_name": "人类子 Agent",
+    "views": [
+      {
+        "path": "/",
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "title": "人类子 Agent"
+      }
+    ]
+  }
+}

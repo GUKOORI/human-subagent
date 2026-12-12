@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>人类子 Agent · Human Subagent</title>
+<style>
+  :root {
+    --bg: #090c16;
+    --bg-glow: #171d38;
+    --card: rgba(18, 23, 42, 0.9);
+    --card-soft: rgba(13, 17, 33, 0.78);
+    --border: rgba(124, 140, 255, 0.24);
+    --border-hot: rgba(244, 114, 182, 0.65);
+    --accent: #7c8cff;
+    --pink: #f472b6;
+    --gold: #fbbf24;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --danger: #fb7185;
+    --text: #eef2ff;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 15% 0%, var(--bg-glow) 0%, var(--bg) 58%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 12px;
+  }
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    margin-bottom: 10px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: 0.01em;
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    white-space: nowrap;
+  }
+  .pill.hot {
+    background: rgba(244, 114, 182, 0.16);
+    color: #fbcfe8;
+    border-color: rgba(244, 114, 182, 0.55);
+  }
+  .pill.ok {
+    background: rgba(52, 211, 153, 0.14);
+    color: var(--green);
+    border-color: rgba(52, 211, 153, 0.35);
+  }
+  .pill.warn {
+    background: rgba(251, 191, 36, 0.14);
+    color: var(--gold);
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+  .pill.danger {
+    background: rgba(251, 113, 133, 0.14);
+    color: var(--danger);
+    border-color: rgba(251, 113, 133, 0.38);
+  }
+
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  @media (min-width: 560px) {
+    .telemetry { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+  .stat-card {
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 11px;
+    min-width: 0;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .stat-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stat-val.tier {
+    font-size: 12px;
+    color: var(--pink);
+  }
+  .stat-sub {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .panel {
+    background: var(--card-soft);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .bias-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .bias-title {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .bias-title strong {
+    color: var(--pink);
+    font-size: 14px;
+  }
+  .bias-mood {
+    font-size: 11px;
+    color: var(--cyan);
+  }
+  input[type=range] {
+    width: 100%;
+    accent-color: var(--pink);
+    cursor: pointer;
+    margin: 4px 0 10px;
+  }
+  .cfg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 8px;
+    border-top: 1px solid rgba(124, 140, 255, 0.14);
+  }
+  .timeout-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .num-input {
+    width: 72px;
+    background: rgba(9, 12, 22, 0.9);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 4px 8px;
+    font-size: 12px;
+    font-family: ui-monospace, Consolas, monospace;
+    outline: none;
+  }
+  .num-input:focus { border-color: var(--accent); }
+
+  .desc-editor {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed rgba(124, 140, 255, 0.22);
+    display: none;
+  }
+  .desc-editor.open { display: block; }
+  .desc-editor textarea {
+    min-height: 64px;
+    font-size: 12px;
+  }
+
+  .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 12px 2px 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 13px;
+    margin-bottom: 10px;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  }
+  .card.pending {
+    border-color: var(--border-hot);
+    box-shadow: 0 0 24px rgba(124, 140, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.38);
+  }
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .role {
+    font-weight: 700;
+    color: var(--pink);
+    font-size: 13px;
+    word-break: break-word;
+  }
+  .task-id {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .timer {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 12px;
+    color: var(--gold);
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+  }
+  .timer.urgent {
+    color: var(--danger);
+    background: rgba(251, 113, 133, 0.16);
+    border-color: rgba(251, 113, 133, 0.5);
+  }
+  .ctx-box {
+    font-size: 12px;
+    color: #cbd5e1;
+    background: rgba(56, 189, 248, 0.08);
+    border-left: 3px solid var(--cyan);
+    padding: 7px 10px;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .ctx-label {
+    font-size: 11px;
+    color: var(--cyan);
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+  .task-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.55;
+    font-size: 13.5px;
+    background: rgba(7, 10, 20, 0.72);
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    margin-bottom: 10px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 82px;
+    border-radius: 10px;
+    padding: 10px 11px;
+    background: rgba(8, 12, 24, 0.92);
+    color: var(--text);
+    font-size: 13px;
+    border: 1px solid rgba(124, 140, 255, 0.38);
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+    line-height: 1.5;
+  }
+  textarea:focus {
+    border-color: var(--pink);
+    box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.16);
+  }
+  .card-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+  }
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button {
+    border: none;
+    border-radius: 9px;
+    padding: 7px 13px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-submit {
+    background: linear-gradient(135deg, #6f82ff, #ec5aa6);
+    color: #fff;
+  }
+  .btn-cancel {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--muted);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+  }
+  .btn-ghost {
+    background: rgba(124, 140, 255, 0.1);
+    color: #c7d2fe;
+    border: 1px solid rgba(124, 140, 255, 0.28);
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+  .ans-box {
+    margin-top: 6px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .meta {
+    font-size: 11px;
+    color: var(--cyan);
+    margin-top: 8px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .empty {
+    text-align: center;
+    padding: 34px 16px;
+    color: var(--muted);
+    background: var(--card-soft);
+    border-radius: 14px;
+    border: 1px dashed var(--border);
+  }
+  .empty h3 {
+    margin: 0 0 6px;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .empty p {
+    margin: 0;
+    font-size: 12px;
+  }
+  .toast {
+    position: fixed;
+    right: 14px;
+    bottom: 14px;
+    padding: 8px 13px;
+    border-radius: 10px;
+    background: rgba(20, 26, 48, 0.96);
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    color: var(--green);
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 99;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.err { border-color: rgba(251, 113, 133, 0.6); color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="brand">
+      <span aria-hidden="true">🐱</span>
+      <div>
+        <div>人类子 Agent 调度台</div>
+        <div class="brand-sub">Human Subagent v1.1</div>
+      </div>
+    </div>
+    <div id="statusBadge" class="pill">🟢 待命监听中</div>
+  </div>
+
+  <div class="telemetry">
+    <div class="stat-card">
+      <div class="stat-label">已交卷</div>
+      <div class="stat-val" id="statAnswered">0</div>
+      <div class="stat-sub" id="statTotal">总计 0 项</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">平均速率</div>
+      <div class="stat-val" id="statTps">-</div>
+      <div class="stat-sub" id="statElapsed">均值耗时 -</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">接单率</div>
+      <div class="stat-val" id="statAccept">-</div>
+      <div class="stat-sub" id="statReject">拒接 0 · 超时 0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">人类模型段位</div>
+      <div class="stat-val tier" id="statTierBadge">🔮 待测小模型</div>
+      <div class="stat-sub" id="statTierName">Human-Uncalibrated</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="bias-row">
+      <div class="bias-title">
+        甩锅倾向 (delegationBias): <strong id="biasVal">65</strong> / 100
+      </div>
+      <div class="bias-mood" id="biasMood">⚡ 积极甩锅</div>
+    </div>
+    <input id="biasRange" type="range" min="0" max="100" value="65" aria-label="甩锅倾向" />
+
+    <div class="cfg-row">
+      <label class="timeout-group">
+        默认限时
+        <input id="timeoutInput" class="num-input" type="number" min="0" max="86400" step="5" value="60" />
+        秒 <span style="opacity:.75">(0=不限)</span>
+      </label>
+      <button id="toggleDescBtn" class="btn-ghost" type="button">✏️ 编辑人设说明</button>
+    </div>
+
+    <div id="descEditor" class="desc-editor">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">人类子 Agent 能力描述（主 Agent 委派任务时参考）：</div>
+      <textarea id="descInput" placeholder="例如：擅长直觉判断、审美把关、逻辑推理与反 AI 幻觉核查..."></textarea>
+      <div class="actions" style="justify-content:flex-end;margin-top:6px;">
+        <button id="saveDescBtn" class="btn-submit" type="button">保存人设</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pendingSection"></div>
+
+  <div class="section-head">
+    <span id="historyHeading">📜 历史记录 (0)</span>
+    <button id="clearHistoryBtn" class="btn-ghost" type="button" disabled>清空历史</button>
+  </div>
+  <div id="historySection"></div>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script>
+const drafts = {};
+let lastTasksSig = "";
+let latestTasks = [];
+let biasTimer = null;
+let toastTimer = null;
+let editingBias = false;
+let editingTimeout = false;
+let editingDesc = false;
+
+function escapeHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function biasMoodText(v) {
+  const n = Number(v) || 0;
+  if (n === 0) return "🧊 完全禁甩（AI 自己干）";
+  if (n <= 25) return "🌿 佛系少甩锅";
+  if (n <= 55) return "🤝 适度委派人类";
+  if (n <= 80) return "⚡ 积极甩锅";
+  return "🔥 疯狂使唤人类！";
+}
+
+function showToast(msg, isError = false) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast show" + (isError ? " err" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = "toast"; }, 2200);
+}
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  });
+  const data = await res.json().catch(() => ({ ok: false, error: "响应解析失败" }));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || ("HTTP " + res.status));
+  }
+  return data;
+}
+
+const biasRange = document.getElementById("biasRange");
+const biasVal = document.getElementById("biasVal");
+const biasMood = document.getElementById("biasMood");
+const timeoutInput = document.getElementById("timeoutInput");
+const descEditor = document.getElementById("descEditor");
+const descInput = document.getElementById("descInput");
+
+biasRange.addEventListener("pointerdown", () => { editingBias = true; });
+biasRange.addEventListener("pointerup", () => { editingBias = false; });
+biasRange.addEventListener("blur", () => { editingBias = false; });
+biasRange.addEventListener("input", (e) => {
+  const v = Number(e.target.value);
+  biasVal.textContent = String(v);
+  biasMood.textContent = biasMoodText(v);
+  clearTimeout(biasTimer);
+  biasTimer = setTimeout(async () => {
+    try {
+      await postJson("/api/config", { delegationBias: v });
+      showToast("甩锅倾向已设为 " + v);
+    } catch (err) {
+      showToast("保存失败：" + err.message, true);
+    }
+  }, 140);
+});
+
+timeoutInput.addEventListener("focus", () => { editingTimeout = true; });
+timeoutInput.addEventListener("blur", () => { editingTimeout = false; });
+timeoutInput.addEventListener("change", async () => {
+  const v = Math.max(0, Math.min(86400, Math.round(Number(timeoutInput.value) || 0)));
+  timeoutInput.value = String(v);
+  try {
+    await postJson("/api/config", { timeoutSeconds: v });
+    showToast(v === 0 ? "已设为不限时作答" : ("默认限时已设为 " + v + " 秒"));
+  } catch (err) {
+    showToast("保存失败：" + err.message, true);
+  }
+});
+
+document.getElementById("toggleDescBtn").addEventListener("click", () => {
+  descEditor.classList.toggle("open");
+});
+
+descInput.addEventListener("focus", () => { editingDesc = true; });
+descInput.addEventListener("blur", () => { editingDesc = false; });
+
+document.getElementById("saveDescBtn").addEventListener("click", async () => {
+  try {
+    await postJson("/api/config", { subagentDescription: descInput.value });
+    editingDesc = false;
+    showToast("人设说明已保存 ✨");
+    poll();
+  } catch (err) {
+    showToast("保存失败：" + err.message, true);
+  }
+});
+
+document.getElementById("clearHistoryBtn").addEventListener("click", async () => {
+  try {
+    const out = await postJson("/api/history/clear", {});
+    showToast("已清空 " + (out.removed || 0) + " 条历史记录");
+    poll();
+  } catch (err) {
+    showToast("清空失败：" + err.message, true);
+  }
+});
+
+async function submitTask(id) {
+  const ta = document.querySelector('textarea[data-task-id="' + CSS.escape(id) + '"]');
+  const answer = (ta ? ta.value : "").trim();
+  if (!answer) {
+    showToast("写点回答再交卷呀~", true);
+    if (ta) ta.focus();
+    return;
+  }
+  try {
+    await postJson("/api/submit", { id, answer });
+    delete drafts[id];
+    showToast("已交卷给主 Agent ✨");
+    poll();
+  } catch (err) {
+    showToast("提交失败：" + err.message, true);
+  }
+}
+
+async function cancelTask(id) {
+  try {
+    await postJson("/api/cancel", { id });
+    delete drafts[id];
+    showToast("已摆烂拒接，退回主 Agent");
+    poll();
+  } catch (err) {
+    showToast("操作失败：" + err.message, true);
+  }
+}
+
+document.getElementById("pendingSection").addEventListener("click", (e) => {
+  const btn = e.target.closest("button[data-action]");
+  if (!btn) return;
+  const action = btn.getAttribute("data-action");
+  const id = btn.getAttribute("data-id");
+  if (!id) return;
+  if (action === "submit") submitTask(id);
+  else if (action === "cancel") cancelTask(id);
+});
+
+document.getElementById("pendingSection").addEventListener("input", (e) => {
+  const ta = e.target.closest("textarea[data-task-id]");
+  if (!ta) return;
+  const id = ta.getAttribute("data-task-id");
+  drafts[id] = ta.value;
+  const counter = document.querySelector('[data-char-count="' + CSS.escape(id) + '"]');
+  if (counter) counter.textContent = ta.value.trim().length + " 字 · Ctrl+Enter 交卷";
+});
+
+document.getElementById("pendingSection").addEventListener("keydown", (e) => {
+  const ta = e.target.closest("textarea[data-task-id]");
+  if (!ta) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    e.preventDefault();
+    const id = ta.getAttribute("data-task-id");
+    if (id) submitTask(id);
+  }
+});
+
+function renderTelemetry(stats) {
+  const s = stats || {};
+  document.getElementById("statAnswered").textContent = String(s.answeredCount ?? 0);
+  document.getElementById("statTotal").textContent = "总计 " + (s.totalCount ?? 0) + " 项";
+  document.getElementById("statTps").textContent = s.avgTps != null ? (s.avgTps + " tok/s") : "-";
+  document.getElementById("statElapsed").textContent = s.avgElapsedSec != null ? ("均耗 " + s.avgElapsedSec + "s") : "均耗 -";
+  document.getElementById("statAccept").textContent = s.acceptRate != null ? (s.acceptRate + "%") : "-";
+  document.getElementById("statReject").textContent = "拒接 " + (s.cancelledCount ?? 0) + " · 超时 " + (s.timeoutCount ?? 0);
+  const tier = s.modelTier || {};
+  document.getElementById("statTierBadge").textContent = tier.badge || "🔮 待测小模型";
+  document.getElementById("statTierName").textContent = tier.name || "Human-Uncalibrated";
+}
+
+function render(data) {
+  const cfg = data.config || {};
+  const tasks = Array.isArray(data.tasks) ? data.tasks : [];
+  latestTasks = tasks;
+
+  if (!editingBias && typeof cfg.delegationBias === "number") {
+    biasRange.value = String(cfg.delegationBias);
+    biasVal.textContent = String(cfg.delegationBias);
+    biasMood.textContent = biasMoodText(cfg.delegationBias);
+  }
+  if (!editingTimeout && typeof cfg.timeoutSeconds === "number") {
+    timeoutInput.value = String(cfg.timeoutSeconds);
+  }
+  if (!editingDesc && typeof cfg.subagentDescription === "string") {
+    descInput.value = cfg.subagentDescription;
+  }
+
+  renderTelemetry(data.stats);
+
+  const pending = tasks.filter((t) => t.status === "pending");
+  const history = tasks.filter((t) => t.status !== "pending");
+
+  const sb = document.getElementById("statusBadge");
+  if (pending.length > 0) {
+    sb.className = "pill hot";
+    sb.textContent = "🔥 " + pending.length + " 个任务等你作答";
+  } else {
+    sb.className = "pill";
+    sb.textContent = "🟢 待命监听中";
+  }
+
+  document.getElementById("historyHeading").textContent = "📜 历史记录 (" + history.length + ")";
+  document.getElementById("clearHistoryBtn").disabled = history.length === 0;
+
+  const sig = JSON.stringify(tasks.map((t) => [t.id, t.status, t.answer, t.elapsedSec, t.estTps]));
+  if (sig === lastTasksSig) {
+    updateTimers(pending);
+    return;
+  }
+  lastTasksSig = sig;
+
+  const pendingBox = document.getElementById("pendingSection");
+  if (pending.length > 0) {
+    pendingBox.innerHTML =
+      '<div class="section-head"><span>⚡ 待作答任务 (' + pending.length + ')</span></div>' +
+      pending.map((t) => {
+        const draftVal = drafts[t.id] || "";
+        const ctxBlock = t.context
+          ? '<div class="ctx-box"><div class="ctx-label">📎 上下文</div>' + escapeHtml(t.context) + '</div>'
+          : '';
+        return (
+          '<div class="card pending">' +
+            '<div class="card-top">' +
+              '<div class="role">⚡ ' + escapeHtml(t.role) + ' <span class="task-id">#' + escapeHtml(t.id) + '</span></div>' +
+              '<div class="timer" data-timer-id="' + escapeHtml(t.id) + '">⏳ 计算中...</div>' +
+            '</div>' +
+            ctxBlock +
+            '<div class="task-text">' + escapeHtml(t.task) + '</div>' +
+            '<textarea data-task-id="' + escapeHtml(t.id) + '" placeholder="输入你作为人类子 Agent 的回答（Ctrl+Enter 快速交卷）...">' + escapeHtml(draftVal) + '</textarea>' +
+            '<div class="card-foot">' +
+              '<div class="hint" data-char-count="' + escapeHtml(t.id) + '">' + draftVal.trim().length + ' 字 · Ctrl+Enter 交卷</div>' +
+              '<div class="actions">' +
+                '<button type="button" class="btn-cancel" data-action="cancel" data-id="' + escapeHtml(t.id) + '">摆烂拒接</button>' +
+                '<button type="button" class="btn-submit" data-action="submit" data-id="' + escapeHtml(t.id) + '">提交给主 Agent ✨</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("");
+  } else {
+    pendingBox.innerHTML = "";
+  }
+
+  const historyBox = document.getElementById("historySection");
+  if (!pending.length && !history.length) {
+    historyBox.innerHTML =
+      '<div class="empty">' +
+        '<h3>🌙 还没有收到主 Agent 派来的活</h3>' +
+        '<p>在对话里对猫猫说「把我当成子 Agent 派个活，测测我是多大的小模型」，任务卡片就会实时弹在这里！</p>' +
+      '</div>';
+  } else if (!history.length) {
+    historyBox.innerHTML = '<div class="empty"><p>暂无已完结的历史记录</p></div>';
+  } else {
+    historyBox.innerHTML = history.map((t) => {
+      let pillClass = "pill ok";
+      let statusLabel = "✅ 已交卷";
+      if (t.status === "cancelled") {
+        pillClass = "pill danger";
+        statusLabel = "🚫 已拒接";
+      } else if (t.status === "timeout") {
+        pillClass = "pill warn";
+        statusLabel = "⏰ 已超时";
+      }
+      const ctxBlock = t.context
+        ? '<div class="ctx-box"><div class="ctx-label">📎 上下文</div>' + escapeHtml(t.context) + '</div>'
+        : '';
+      const ansBlock = t.answer
+        ? '<div class="ans-box">💬 你的回答：' + escapeHtml(t.answer) + '</div>'
+        : '';
+      return (
+        '<div class="card">' +
+          '<div class="card-top">' +
+            '<div class="role">' + escapeHtml(t.role) + ' <span class="task-id">#' + escapeHtml(t.id) + '</span></div>' +
+            '<div class="' + pillClass + '">' + statusLabel + '</div>' +
+          '</div>' +
+          ctxBlock +
+          '<div class="task-text">' + escapeHtml(t.task) + '</div>' +
+          ansBlock +
+          '<div class="meta">' +
+            '<span>⏱ 耗时：' + escapeHtml(t.elapsedSec ?? "-") + 's</span>' +
+            (t.estTps != null ? ('<span>⚡ 输出速率：' + escapeHtml(t.estTps) + ' tok/s</span>') : '') +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  updateTimers(pending);
+}
+
+function updateTimers(pending) {
+  const now = Date.now();
+  for (const t of pending) {
+    const el = document.querySelector('[data-timer-id="' + CSS.escape(t.id) + '"]');
+    if (!el) continue;
+    if (!t.deadlineAt) {
+      const sec = Math.max(0, Math.floor((now - t.createdAt) / 1000));
+      el.className = "timer";
+      el.textContent = "⏱ 已思考 " + sec + "s";
+    } else {
+      const left = Math.max(0, Math.ceil((t.deadlineAt - now) / 1000));
+      el.className = left <= 10 ? "timer urgent" : "timer";
+      el.textContent = "⏳ 剩余 " + left + "s";
+    }
+  }
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/tasks", { cache: "no-store" });
+    if (!r.ok) return;
+    const d = await r.json();
+    render(d);
+  } catch {
+    // ignore transient poll failure
+  }
+}
+
+setInterval(() => {
+  updateTimers(latestTasks.filter((t) => t.status === "pending"));
+}, 500);
+setInterval(poll, 800);
+poll();
+</script>
+</body>
+</html>

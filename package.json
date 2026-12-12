@@ -1,0 +1,21 @@
+{
+  "name": "human-subagent",
+  "version": "1.1.0",
+  "description": "Antigravity plugin that disguises the human user as a normal subagent (ask_human_subagent), with a native Sidecar panel, 0-100 delegation bias slider, timed neon task cards, tok/s telemetry, and a Human LLM benchmark.",
+  "type": "module",
+  "license": "MIT",
+  "author": "GUKOORI",
+  "homepage": "https://github.com/GUKOORI/human-subagent",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GUKOORI/human-subagent.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "web": "node mcp/server.mjs --web-only",
+    "sidecar": "node sidecars/human_panel/server.mjs"
+  }
+}
