@@ -54,7 +54,11 @@ if (isSidecarEnv) {
   }, 'POST');
   app.api('/api/submit', (data) => {
     try {
-      return actions.submitTask(data?.id, data?.answer);
+      return actions.submitTask(data?.id, {
+        choiceIndex: data?.choiceIndex,
+        text: data?.text,
+        answer: data?.answer,
+      });
     } catch (err) {
       return { ok: false, error: err?.message || String(err) };
     }
@@ -62,6 +66,13 @@ if (isSidecarEnv) {
   app.api('/api/cancel', (data) => {
     try {
       return actions.cancelTask(data?.id);
+    } catch (err) {
+      return { ok: false, error: err?.message || String(err) };
+    }
+  }, 'POST');
+  app.api('/api/image', (data) => {
+    try {
+      return actions.getImageData(data);
     } catch (err) {
       return { ok: false, error: err?.message || String(err) };
     }

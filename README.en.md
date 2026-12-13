@@ -4,16 +4,15 @@
 
 [简体中文](README.md) | **English**
 
-> Disguise the human user as a normal MCP subagent so your main AI agent can delegate tasks to **you**—complete with a 0–100 delegation bias slider, timed neon task cards, live `tok/s` telemetry, and a "How Big of an LLM Are You?" benchmark.
+> Disguise the human user as a normal subagent: when the main agent delegates a step via `ask_human_subagent`, a timed task card appears in Antigravity's native Sidecar panel (and synced Web UI) for you to answer or hand back.
 
-Inspired by `dsh-human-subagent`, this plugin is built with **zero dependencies** (pure Node.js ESM built-ins) and integrates natively with **Google Antigravity** via **MCP Server + Native Aux-Pane Sidecar + Standalone Neon Web UI**:
+Faithfully ported from [cancanqiqi/dsh-human-subagent](https://github.com/cancanqiqi/dsh-human-subagent) (MIT © 2025 `cancanqiqi`) to **Google Antigravity** using **zero external dependencies** (pure Node.js ESM built-ins):
 
-- **Live Multi-Process Sync (Sidecar + Web UI)**: Backed by an atomic file store (`state.json`) with cross-process polling/watching, so submitting or rejecting a task in either the Antigravity Sidecar panel or the standalone browser UI resolves `ask_human_subagent` in **≤ 250ms**.
-- **0–100 Delegation Bias Slider (`delegationBias`)**: Control how eagerly the main agent delegates work to you (`0` = never delegate, `65` = eager, `100` = maximum delegation), plus configurable default timeout and custom subagent description.
-- **Neon Dark Timed Task Cards**: Displays optional `context`, live countdown timers, draft preservation across polls, `Ctrl+Enter` fast submit, and one-click rejection ("摆烂拒接").
-- **Telemetry & Human Model Tier**: Tracks completed tasks, elapsed time, estimated `tok/s`, acceptance rate, and awards a dynamic tier badge (`Human-671B-MoE-Turbo`, `Human-72B-Instruct`, `Human-32B-Thinking`, `Human-14B-Lite`, or `Human-7B-Slacker-Q4`).
-- **"How Big of an LLM Are You?" Benchmark**: Includes a built-in 5-round benchmark guide (letter counting like `strawberry`, `9.11 vs 9.9`, logic reasoning, code bug-spotting, and creative slogan synthesis) culminating in a personalized Human Model Card.
-- **Zero-Intrusion & Honest Rules**: Ships with `rules/AGENTS.md` so the agent stays non-intrusive by default and never fabricates answers on timeout or cancellation.
+- **Dynamic `PreInvocation` Prompt Injection**: Reads `delegationBias` (`0` off / `1–24` low / `25–59` balanced / `60–84` high / `85–100` maximum that inverts the default) and `subagentDescription` before each turn via `hooks.json`. Injects nothing when `delegationBias === 0` and description is empty.
+- **Single-Choice Presets (`choices`)**: Supports 2–8 distinct preset options and automatically appends **"Other (custom answer)"**, hiding the text area until "Other" is picked.
+- **Task Images & Lightbox Zoom (`images`)**: Supports up to 4 images per task via `latest-image:N` (captured from recent session uploads) or verified local image file paths (rejects HTTPS URLs and data URIs), with thumbnail previews and native `<dialog>` zoom (`Esc` to close).
+- **4 Original Scenario Presets (+ Benchmark Extra)**: Built-in presets for **Device assistance**, **Active learning**, **Clarify intent**, and **Second opinion** (plus an optional **Human LLM Benchmark** preset). Selecting a preset populates the draft only; click **Save** to apply.
+- **Clean, Restrained Native Card UX**: Defaults to `delegationBias = 50` and `timeoutSeconds = 0` (wait indefinitely with an `mm:ss` elapsed timer), adapts to dark/light color schemes, and syncs live between Antigravity's native Aux-Pane Sidecar and the standalone Web UI via an atomic file store.
 
 ---
 
@@ -37,19 +36,15 @@ git clone https://github.com/GUKOORI/human-subagent.git "$env:USERPROFILE\.gemin
 
 ---
 
-## Quick Start
+## Configuration
 
-- **Run the Human LLM Benchmark**:
-  > Treat me as a subagent and benchmark what parameter size model I am!
-- **Adjust Delegation Bias**:
-  > Set delegation bias to 80 and delegate more subtasks to me.
-- **Open the Task Panel**:
-  - Open the native **Human Subagent** Sidecar panel in Antigravity's aux pane, or
-  - Ask the agent to call `human_subagent_ui_url` for the local standalone Web UI URL.
-- **Run Standalone Web UI** (optional):
-  ```bash
-  npm run web
-  ```
+Open the **Human Subagent** Sidecar panel → **Settings** tab, or call `human_subagent_config`:
+
+| Setting | Default | Description |
+| :--- | :--- | :--- |
+| `delegationBias` | `50` | Delegation tendency (0–100): `0` off, `1–24` low, `25–59` balanced, `60–84` high, `85–100` maximum (inverts default). |
+| `timeoutSeconds` | `0` | Maximum wait time in seconds (`0` waits indefinitely and shows an `mm:ss` elapsed timer). |
+| `subagentDescription` | `""` | Free-text brief (up to 2,000 chars) injected into the main agent context. Supports 4 original presets. |
 
 ---
 
@@ -57,49 +52,24 @@ git clone https://github.com/GUKOORI/human-subagent.git "$env:USERPROFILE\.gemin
 
 | Tool | Description |
 | :--- | :--- |
-| `ask_human_subagent` | Delegate a task (`task`, `role`, `context`, `timeout_seconds`) to the human subagent and wait for their answer |
-| `human_subagent_config` | Inspect or update `delegation_bias`, `timeout_seconds`, and `subagent_description`, plus live telemetry & model tier |
-| `human_subagent_ui_url` | Return the live local URL for the standalone Web UI |
-| `human_subagent_history` | Inspect recent task history and aggregate stats, or clear settled history (`clear: true`) |
-
----
-
-## Project Structure
-
-```text
-human-subagent/
-├── plugin.json                     # Antigravity plugin manifest
-├── mcp_config.json                 # Portable MCP server configuration
-├── assets/logo.svg                 # Plugin vector icon
-├── rules/AGENTS.md                 # Zero-intrusion & honesty rules
-├── skills/human-subagent/SKILL.md  # Full usage guide & Human LLM benchmark protocol
-├── lib/
-│   ├── store.mjs                   # Cross-process atomic store, live sync & tier telemetry
-│   └── http-handler.mjs            # Shared zero-dep HTTP API handler & validation
-├── mcp/server.mjs                  # JSON-RPC 2.0 stdio MCP server (+ --web-only mode)
-├── sidecars/human_panel/           # Native Antigravity Aux-Pane Sidecar
-│   ├── sidecar.json
-│   ├── server.mjs
-│   └── index.html
-└── test/                           # Node built-in test suite (store, HTTP/sidecar, MCP E2E)
-```
+| `ask_human_subagent` | Delegate one standalone task (`task`, `context`, `choices`, `images`, `role`, `timeout_seconds`) and wait for the answer |
+| `human_subagent_config` | Inspect or update `delegation_bias`, `timeout_seconds`, `subagent_description`, or apply a `preset` |
+| `human_subagent_ui_url` | Return the live local URL for the standalone Web UI (default `http://127.0.0.1:18765`, auto-falls back if busy) |
+| `human_subagent_history` | Inspect recent task history and aggregate telemetry, or clear settled history (`clear: true`) |
 
 ---
 
 ## Running Tests
 
 ```bash
-npm test
+npm test          # Run all unit, hook, HTTP/sidecar, and MCP E2E tests
+npm run web       # Launch standalone Web UI
+npm run sidecar   # Launch Sidecar server in standalone HTTP mode
 ```
-
-Supported environment variables:
-- `HUMAN_SUBAGENT_DATA_DIR`: State storage directory (default: `~/.gemini/antigravity/plugin_data/human-subagent`)
-- `HUMAN_SUBAGENT_PORT`: Preferred port for MCP's embedded Web UI (default: `18765`, falls back to ephemeral port if busy)
-- `SIDECAR_PORT` / `PORT`: Port for running `sidecars/human_panel/server.mjs` standalone (default: `8795`)
 
 ---
 
 ## Credits & License
 
-- Concept inspired by `dsh-human-subagent`.
+- Core design, 4-band delegation guidance, 4 scenario presets, and task-card interaction faithfully ported from [cancanqiqi/dsh-human-subagent](https://github.com/cancanqiqi/dsh-human-subagent) (MIT © 2025 `cancanqiqi`).
 - Licensed under the **MIT License** — see [LICENSE](LICENSE) for details.

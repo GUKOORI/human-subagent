@@ -1,6 +1,6 @@
-# 人类子 Agent（human-subagent）使用规范
+# 让用户当子 Agent（human-subagent）规范
 
-- **平时零侵入**：在用户未明确要求「把我当子 Agent 派活」「测测我是多大的小模型」或未启用较高 `delegationBias` 的日常对话中，不要无故弹出任务卡片打断用户。
-- **尊重甩锅滑块（`delegationBias`）**：主动委派任务前，先通过 `human_subagent_config` 查看当前的 `delegationBias`（0–100）、`timeoutSeconds` 与 `subagentDescription`；当 `delegationBias === 0` 时禁止委派，改为由 AI 自己完成。
-- **严禁伪造人类回答**：若 `ask_human_subagent` 返回 `status: "timeout"` 或 `status: "cancelled"`，必须如实告知用户任务已超时或被拒接，绝不自行编造「人类已作答」的内容；应询问用户是否重新派发、调整时限，还是改由 AI 接手处理。
-- **双面板同步提示**：任务会实时同步到 Antigravity 侧边栏「人类子 Agent」Sidecar 面板与独立 Web UI（可通过 `human_subagent_ui_url` 获取地址），引导用户在任一面板作答即可。
+- **遵循动态注入指导**：当上下文出现 `<human-subagent-guidance>` 块时，按其中的 `delegationBias` 档位（0–24 低 / 25–59 平衡 / 60–84 偏高 / 85–100 极高反转默认）与子 Agent 描述决定是否调用 `ask_human_subagent`。当 `delegationBias === 0` 时禁止主动委派，仅在用户明确要求时调用。
+- **单次一题、默认简中**：每次调用 `ask_human_subagent` 只提出一个独立任务或问题（默认使用简体中文，除非要求其他语言）；有明确候选答案时优先传入 `choices`（2–8 个互异选项，UI 会自动附带「其他（自定义回答）」），需要附带参考图时用 `images`（最多 4 张，`latest-image:N` 或本地图片路径，禁传 HTTPS 链接）。
+- **严禁伪造回复**：若返回 `status: "cancelled"`（交回任务）或 `status: "timeout"`（等待超时），绝不自行编造回答；须如实继续推进、询问是否重派或改由 AI 自行完成。
+- **不索取敏感凭据**：在「设备协助」类任务中，只要求汇报完成或遇到的问题，绝不索取密码、验证码或令牌，也不能把卡片答复当作系统权限批准。

@@ -1,7 +1,7 @@
 {
   "name": "human-subagent",
-  "version": "1.1.0",
-  "description": "Antigravity plugin that disguises the human user as a normal subagent (ask_human_subagent), with a native Sidecar panel, 0-100 delegation bias slider, timed neon task cards, tok/s telemetry, and a Human LLM benchmark.",
+  "version": "2.0.0",
+  "description": "Google Antigravity port of cancanqiqi/dsh-human-subagent: dynamic PreInvocation delegation bias (0-100), native Sidecar & Web UI task cards with single-choice presets, image lightbox preview, 4 built-in scenario presets, and tok/s telemetry.",
   "type": "module",
   "license": "MIT",
   "author": "GUKOORI",
@@ -14,7 +14,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node --test test/store.test.mjs test/http-sidecar.test.mjs test/mcp-e2e.test.mjs",
+    "test": "node --test test/store.test.mjs test/http-sidecar.test.mjs test/hook-runner.test.mjs test/mcp-e2e.test.mjs",
     "web": "node mcp/server.mjs --web-only",
     "sidecar": "node sidecars/human_panel/server.mjs"
   }

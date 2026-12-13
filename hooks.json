@@ -1,0 +1,11 @@
+{
+  "human-subagent": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "if exist \"%APPDATA%\\Antigravity\\bin\\agy-node.cmd\" (\"%APPDATA%\\Antigravity\\bin\\agy-node.cmd\" scripts/hook-runner.mjs) else (node scripts/hook-runner.mjs)",
+        "timeout": 5
+      }
+    ]
+  }
+}

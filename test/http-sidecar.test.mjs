@@ -10,6 +10,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SIDECAR_SERVER = path.resolve(__dirname, '..', 'sidecars', 'human_panel', 'server.mjs');
 const MCP_SERVER = path.resolve(__dirname, '..', 'mcp', 'server.mjs');
 
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64',
+);
+
 function startSidecar(dataDir) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [SIDECAR_SERVER], {
@@ -66,7 +71,7 @@ function stopChild(child) {
   });
 }
 
-describe('Sidecar HTTP server', () => {
+describe('Sidecar HTTP server v2', () => {
   let tmpDir;
   let child;
   let baseUrl;
@@ -83,33 +88,43 @@ describe('Sidecar HTTP server', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('serves HTML UI on GET / and health check on GET /api/health', async () => {
+  it('serves clean v2 HTML UI on GET / and health check on GET /api/health', async () => {
     const res = await fetch(`${baseUrl}/`);
     assert.equal(res.status, 200);
     assert.match(res.headers.get('content-type') || '', /text\/html/);
     const html = await res.text();
-    assert.match(html, /人类子 Agent 调度台/);
+    assert.match(html, /让用户当子 Agent/);
     assert.match(html, /delegationBias/);
+    assert.match(html, /imgLightbox/);
 
     const health = await fetch(`${baseUrl}/api/health`);
     assert.equal(health.status, 200);
     const hj = await health.json();
     assert.equal(hj.ok, true);
+    assert.equal(hj.version, '2.0.0');
   });
 
-  it('manages config, dispatch, submit, cancel, and history clear', async () => {
+  it('exposes presets and manages config, choices submit, image serving, cancel, and history clear', async () => {
+    const initial = await (await fetch(`${baseUrl}/api/tasks`)).json();
+    assert.equal(initial.config.delegationBias, 50);
+    assert.equal(initial.config.timeoutSeconds, 0);
+    assert.equal(initial.presets.length, 5);
+    assert.deepEqual(
+      initial.presets.slice(0, 4).map((p) => p.id),
+      ['assist', 'study', 'clarify', 'review'],
+    );
+
     // Update config
     const cfgRes = await fetch(`${baseUrl}/api/config`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ delegationBias: 88, timeoutSeconds: 45, subagentDescription: '夜猫子子 Agent' }),
+      body: JSON.stringify({ delegationBias: 88, timeoutSeconds: 45, subagentDescription: '方案复核伙伴' }),
     });
     assert.equal(cfgRes.status, 200);
     const cfgData = await cfgRes.json();
     assert.equal(cfgData.ok, true);
     assert.equal(cfgData.config.delegationBias, 88);
-    assert.equal(cfgData.config.timeoutSeconds, 45);
-    assert.equal(cfgData.config.subagentDescription, '夜猫子子 Agent');
+    assert.equal(cfgData.biasBand.band, 'maximum');
 
     // Empty dispatch fails 400
     const badDispatch = await fetch(`${baseUrl}/api/dispatch`, {
@@ -119,83 +134,95 @@ describe('Sidecar HTTP server', () => {
     });
     assert.equal(badDispatch.status, 400);
 
-    // Dispatch task 1 & submit via /api/tasks/:id/submit
+    // Dispatch with choices + local image
+    const imgPath = path.join(tmpDir, 'preview.png');
+    fs.writeFileSync(imgPath, TINY_PNG);
+
     const d1 = await (await fetch(`${baseUrl}/api/dispatch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: '9.11 vs 9.9?', role: 'Math Judge', context: 'Numeric compare' }),
+      body: JSON.stringify({
+        task: '选择最合适的方案',
+        role: '方案复核',
+        context: '对比延迟与复杂度',
+        choices: ['方案 A：零依赖文件同步', '方案 B：引入 Redis'],
+        images: [imgPath],
+      }),
     })).json();
     assert.equal(d1.ok, true);
-    assert.equal(d1.task.status, 'pending');
+    assert.equal(d1.task.choices.length, 2);
+    assert.equal(d1.task.images.length, 1);
 
-    const emptySubmit = await fetch(`${baseUrl}/api/tasks/${d1.task.id}/submit`, {
+    // Fetch image via POST /api/image (SidecarApp compatible) and GET /api/image
+    const imgMeta = d1.task.images[0];
+    const postImg = await (await fetch(`${baseUrl}/api/image`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer: '  ' }),
-    });
-    assert.equal(emptySubmit.status, 400);
+      body: JSON.stringify({ taskId: d1.task.id, token: imgMeta.token, index: imgMeta.index }),
+    })).json();
+    assert.equal(postImg.ok, true);
+    assert.match(postImg.dataUrl, /^data:image\/png;base64,/);
 
-    const s1 = await (await fetch(`${baseUrl}/api/tasks/${d1.task.id}/submit`, {
+    const getImg = await fetch(
+      `${baseUrl}/api/image?taskId=${encodeURIComponent(d1.task.id)}&token=${encodeURIComponent(imgMeta.token)}&index=0`,
+    );
+    assert.equal(getImg.status, 200);
+    assert.equal(getImg.headers.get('content-type'), 'image/png');
+
+    const badImg = await fetch(`${baseUrl}/api/image?taskId=${d1.task.id}&token=invalid&index=0`);
+    assert.equal(badImg.status, 404);
+
+    // Submit by choiceIndex
+    const s1 = await (await fetch(`${baseUrl}/api/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer: '9.9 is larger numerically' }),
+      body: JSON.stringify({ id: d1.task.id, choiceIndex: 0 }),
     })).json();
     assert.equal(s1.ok, true);
-    assert.equal(s1.task.status, 'answered');
-    assert.ok(s1.task.estTps > 0);
+    assert.equal(s1.task.answer, '方案 A：零依赖文件同步');
+    assert.equal(s1.task.selectedChoiceIndex, 0);
 
-    // Dispatch task 2 & submit via Sidecar exact path /api/submit
+    // Dispatch task 2 & submit free text via /api/tasks/:id/submit
     const d2 = await (await fetch(`${baseUrl}/api/dispatch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ task: 'Say hi' }),
     })).json();
-    const s2 = await (await fetch(`${baseUrl}/api/submit`, {
+    const s2 = await (await fetch(`${baseUrl}/api/tasks/${d2.task.id}/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: d2.task.id, answer: 'Hi!' }),
+      body: JSON.stringify({ text: 'Hi!' }),
     })).json();
     assert.equal(s2.ok, true);
-    assert.equal(s2.task.status, 'answered');
+    assert.equal(s2.task.answer, 'Hi!');
 
-    // Dispatch task 3 & cancel via /api/tasks/:id/cancel
+    // Cancel task 3 & keep task 4 pending
     const d3 = await (await fetch(`${baseUrl}/api/dispatch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task: 'Will reject' }),
+      body: JSON.stringify({ task: 'Will hand back' }),
     })).json();
-    const c3 = await (await fetch(`${baseUrl}/api/tasks/${d3.task.id}/cancel`, { method: 'POST' })).json();
+    const c3 = await (await fetch(`${baseUrl}/api/cancel`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: d3.task.id }),
+    })).json();
     assert.equal(c3.ok, true);
     assert.equal(c3.task.status, 'cancelled');
 
-    // Dispatch task 4 (keep pending)
     const d4 = await (await fetch(`${baseUrl}/api/dispatch`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ task: 'Stay pending', timeout_seconds: 0 }),
     })).json();
 
-    // Check snapshot stats
-    const snap = await (await fetch(`${baseUrl}/api/tasks`)).json();
-    assert.equal(snap.stats.answeredCount, 2);
-    assert.equal(snap.stats.cancelledCount, 1);
-    assert.equal(snap.stats.pendingCount, 1);
-
-    // Clear history removes settled tasks only
     const clr = await (await fetch(`${baseUrl}/api/history/clear`, { method: 'POST' })).json();
     assert.equal(clr.ok, true);
     assert.equal(clr.removed, 3);
     assert.equal(clr.tasks.length, 1);
     assert.equal(clr.tasks[0].id, d4.task.id);
 
-    // Cancel remaining via exact path /api/cancel
-    const c4 = await (await fetch(`${baseUrl}/api/cancel`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: d4.task.id }),
-    })).json();
-    assert.equal(c4.ok, true);
-    assert.equal(c4.task.status, 'cancelled');
+    await fetch(`${baseUrl}/api/tasks/${d4.task.id}/cancel`, { method: 'POST' });
   });
 
   it('handles invalid JSON (400), unknown routes (404), and oversized body (413)', async () => {

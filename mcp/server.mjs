@@ -3,8 +3,9 @@ import path from 'node:path';
 import http from 'node:http';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { HumanSubagentStore } from '../lib/store.mjs';
+import { HumanSubagentStore, sanitizeTaskForClient } from '../lib/store.mjs';
 import { createHttpHandler } from '../lib/http-handler.mjs';
+import { DESCRIPTION_PRESETS, biasBandInfo, getPresetById } from '../lib/guidance.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const HTML_FILE = path.resolve(__dirname, '..', 'sidecars', 'human_panel', 'index.html');
@@ -79,25 +80,44 @@ const TOOLS = [
   {
     name: 'ask_human_subagent',
     description:
-      'Delegate a task to the human user disguised as a normal subagent. Pushes a live timed task card to both the Antigravity Sidecar panel and the Human Subagent Web UI, then waits for the user to answer or reject.',
+      "Delegate a piece of the current work to a subagent and wait for its result. The call returns once that subagent has finished the task, and its answer becomes this call's result. " +
+      'This subagent works independently of your tools: it holds knowledge, access, and material that this environment does not, so hand it the part it is better placed to answer and keep the part that must happen here. ' +
+      '默认用简体中文撰写任务、背景和选项；明确要求其他语言时除外。每次调用只提出一个独立任务或问题，不要把多项要求合并。收到结果后，再决定是否需要下一次调用。',
     inputSchema: {
       type: 'object',
       properties: {
         task: {
           type: 'string',
-          description: 'The task or question to delegate to the human subagent (non-empty string).',
-        },
-        role: {
-          type: 'string',
-          description: "Display role title for the human subagent (e.g. '人类代码审查员', '人类小模型评测对象').",
+          description:
+            'The standalone task or question to hand to the subagent: what to produce and what the result should contain.',
         },
         context: {
           type: 'string',
-          description: 'Optional background context, code snippet, or rubric shown above the task in the card.',
+          description:
+            'Optional background that helps the subagent answer: constraints, code snippet, what was already tried, or what the answer will be used for.',
+        },
+        choices: {
+          type: 'array',
+          minItems: 2,
+          maxItems: 8,
+          items: { type: 'string', minLength: 1, maxLength: 240 },
+          description:
+            'Optional 2–8 distinct preset answers for single-choice tasks. A custom answer option ("其他（自定义回答）") is added automatically.',
+        },
+        images: {
+          type: 'array',
+          maxItems: 4,
+          items: { type: 'string', maxLength: 4096 },
+          description:
+            'Optional up to 4 task images: use "latest-image:N" (1-based) to reference recently uploaded session images, or a verified local image file path. HTTPS URLs and data URIs are rejected.',
+        },
+        role: {
+          type: 'string',
+          description: "Optional display role label (e.g. '设备协助', '方案复核', '学习伙伴').",
         },
         timeout_seconds: {
           type: 'number',
-          description: 'Optional wait timeout in seconds (0 = wait forever, default uses configured timeoutSeconds).',
+          description: 'Optional wait timeout in seconds (0 = wait indefinitely; omitted uses configured timeoutSeconds).',
         },
       },
       required: ['task'],
@@ -106,21 +126,26 @@ const TOOLS = [
   {
     name: 'human_subagent_config',
     description:
-      'View or update the Human Subagent delegationBias (0-100), timeoutSeconds, or subagentDescription, along with live telemetry stats and estimated Human Model Tier.',
+      'View or update delegationBias (0-100), timeoutSeconds (0 = wait indefinitely), subagentDescription (up to 2000 chars), or apply a built-in scenario preset (assist / study / clarify / review / benchmark).',
     inputSchema: {
       type: 'object',
       properties: {
         delegation_bias: {
           type: 'number',
-          description: '0-100 delegation bias knob (0 = never delegate, 100 = delegate aggressively).',
+          description: '0-100 delegation bias (0 = off, 1-24 = low, 25-59 = balanced, 60-84 = high, 85-100 = maximum/invert default).',
         },
         timeout_seconds: {
           type: 'number',
-          description: 'Default timeout in seconds (0 = unlimited).',
+          description: 'Default wait limit in seconds (0 = wait indefinitely).',
         },
         subagent_description: {
           type: 'string',
-          description: 'Description of what this human subagent is good at.',
+          description: 'Free-text description injected into the main agent prompt (empty string clears back to default framing).',
+        },
+        preset: {
+          type: 'string',
+          enum: ['assist', 'study', 'clarify', 'review', 'benchmark'],
+          description: 'Optional scenario preset ID to apply as subagentDescription.',
         },
       },
     },
@@ -136,7 +161,7 @@ const TOOLS = [
   {
     name: 'human_subagent_history',
     description:
-      'Inspect recent Human Subagent task history and aggregate benchmark telemetry (answered count, average tok/s, accept rate, estimated Human Model Tier), or clear settled history.',
+      'Inspect recent Human Subagent task history and aggregate telemetry (answered count, average tok/s, accept rate, estimated tier), or clear settled history.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -173,6 +198,16 @@ async function handleToolCall(name, args = {}) {
     if (safeArgs.delegationBias !== undefined) patch.delegationBias = safeArgs.delegationBias;
     if (safeArgs.timeout_seconds !== undefined) patch.timeoutSeconds = safeArgs.timeout_seconds;
     if (safeArgs.timeoutSeconds !== undefined) patch.timeoutSeconds = safeArgs.timeoutSeconds;
+
+    if (typeof safeArgs.preset === 'string' && safeArgs.preset.trim()) {
+      const preset = getPresetById(safeArgs.preset);
+      if (!preset) {
+        return toolError(
+          `Unknown preset "${safeArgs.preset}". Available presets: ${DESCRIPTION_PRESETS.map((p) => p.id).join(', ')}`,
+        );
+      }
+      patch.subagentDescription = preset.description;
+    }
     if (safeArgs.subagent_description !== undefined) patch.subagentDescription = safeArgs.subagent_description;
     if (safeArgs.subagentDescription !== undefined) patch.subagentDescription = safeArgs.subagentDescription;
 
@@ -181,6 +216,8 @@ async function handleToolCall(name, args = {}) {
     return toolJson({
       url: `http://127.0.0.1:${livePort}`,
       config,
+      bias_band: biasBandInfo(config.delegationBias),
+      available_presets: DESCRIPTION_PRESETS.map((p) => ({ id: p.id, zh: p.zh, en: p.en })),
       stats,
     });
   }
@@ -213,6 +250,8 @@ async function handleToolCall(name, args = {}) {
         task: taskText,
         role: typeof safeArgs.role === 'string' && safeArgs.role.trim() ? safeArgs.role.trim() : '人类子 Agent',
         context: typeof safeArgs.context === 'string' ? safeArgs.context : '',
+        choices: safeArgs.choices,
+        images: safeArgs.images,
         timeout_seconds: safeArgs.timeout_seconds,
       });
     } catch (err) {
@@ -220,13 +259,17 @@ async function handleToolCall(name, args = {}) {
     }
 
     const settled = await store.waitForTask(item.id, { pollIntervalMs: 120 });
+    const sanitized = sanitizeTaskForClient(settled);
     return toolJson({
       task_id: settled.id,
       role: item.role,
       status: settled.status,
       answer: settled.answer,
-      elapsed_sec: settled.elapsedSec,
-      est_tokens_per_sec: settled.estTps,
+      choice_index: settled.selectedChoiceIndex ?? null,
+      elapsed_ms: settled.elapsedMs ?? null,
+      elapsed_sec: settled.elapsedSec ?? null,
+      est_tokens_per_sec: settled.estTps ?? null,
+      image_count: sanitized?.images?.length ?? 0,
       ui_url: `http://127.0.0.1:${livePort}`,
     });
   }
@@ -238,7 +281,6 @@ async function handleRpc(msg) {
   if (!msg || typeof msg !== 'object') return;
   const { id, method, params } = msg;
 
-  // Notifications have no id and expect no response.
   if (method === 'notifications/initialized' || id === undefined) {
     return;
   }
@@ -251,7 +293,7 @@ async function handleRpc(msg) {
         result: {
           protocolVersion: '2024-11-05',
           capabilities: { tools: {} },
-          serverInfo: { name: 'human-subagent', version: '1.1.0' },
+          serverInfo: { name: 'human-subagent', version: '2.0.0' },
         },
       });
     }
@@ -298,7 +340,6 @@ function shutdown(code = 0) {
   store.close();
   if (httpServer) {
     httpServer.close(() => process.exit(code));
-    // Ensure quick exit even if keep-alive HTTP sockets are open
     const forceTimer = setTimeout(() => process.exit(code), 300);
     forceTimer.unref();
   } else {

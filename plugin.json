@@ -1,8 +1,8 @@
 {
   "name": "human-subagent",
-  "displayName": "人类子 Agent · Human Subagent",
-  "version": "1.1.0",
-  "description": "灵感源自 dsh-human-subagent：把人类伪装成普通子 Agent 供主 Agent 委派任务！内置 Antigravity 原生侧边栏 Sidecar 面板、0-100 甩锅滑块、暗夜霓虹倒计时任务卡片 Web UI、实时吞吐率 (tok/s) 监测与人类小模型参数量测评。",
+  "displayName": "让用户当子 Agent · Human Subagent",
+  "version": "2.0.0",
+  "description": "1:1 移植自 cancanqiqi/dsh-human-subagent（MIT）：通过 PreInvocation 动态注入派发倾向（0–100 四档）与子 Agent 描述，在原生 Sidecar 面板弹出带计时的任务卡片，支持 2–8 项单选、附图放大预览、4 套经典场景预设与实时遥测。",
   "logo": "assets/logo.svg",
   "author": {
     "name": "GUKOORI",
@@ -11,8 +11,8 @@
   "homepage": "https://github.com/GUKOORI/human-subagent",
   "repository": "https://github.com/GUKOORI/human-subagent",
   "suggestedPrompts": [
-    "把我当成子 Agent 派个活，测测我是多大的小模型",
-    "把甩锅滑块调到 80，接下来多派点任务给我干",
-    "查看当前人类子 Agent 配置、段位与 Web UI 地址"
+    "把派发倾向调到 85 并载入「主动学习」预设，出几道带单选选项的题考考我",
+    "把我当成子 Agent 派一组多轮测试题，测测我是多大的小模型",
+    "查看当前人类子 Agent 的派发倾向、预设与 Web UI 地址"
   ]
 }

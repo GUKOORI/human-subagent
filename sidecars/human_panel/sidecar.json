@@ -3,7 +3,7 @@
   "args": ["server.mjs"],
   "restart_policy": "always",
   "display_name": "人类子 Agent",
-  "description": "人类子 Agent 实时调度台：0-100 甩锅滑块、限时倒计时任务卡片、Ctrl+Enter 极速交卷、吞吐率 (tok/s) 与人类小模型段位实时监测。",
+  "description": "让用户当子 Agent 面板（1:1 移植自 dsh-human-subagent）：带计时任务卡片、2–8 项单选与自定义回复、附图放大预览、0–100 派发倾向与 4 套场景预设配置。",
   "has_web_ui": true,
   "agent_permissions": {
     "allows_user_interactions": true

@@ -76,7 +76,7 @@ class McpClient {
   }
 }
 
-describe('MCP Server E2E', () => {
+describe('MCP Server E2E v2', () => {
   let tmpDir;
   let client;
   let uiUrl;
@@ -92,15 +92,15 @@ describe('MCP Server E2E', () => {
     assert.equal(exitCode, 0, `Expected clean exit 0 on stdin close, got ${exitCode}`);
   });
 
-  it('handles initialize, notifications/initialized, ping, and tools/list', async () => {
+  it('handles initialize (v2.0.0), notifications/initialized, ping, and tools/list', async () => {
     const init = await client.request('initialize', {
       protocolVersion: '2024-11-05',
       capabilities: {},
-      clientInfo: { name: 'test-client', version: '1.0.0' },
+      clientInfo: { name: 'test-client', version: '2.0.0' },
     });
     assert.equal(init.result.protocolVersion, '2024-11-05');
     assert.equal(init.result.serverInfo.name, 'human-subagent');
-    assert.equal(init.result.serverInfo.version, '1.1.0');
+    assert.equal(init.result.serverInfo.version, '2.0.0');
 
     client.notify('notifications/initialized');
 
@@ -115,9 +115,12 @@ describe('MCP Server E2E', () => {
       'human_subagent_ui_url',
       'human_subagent_history',
     ]);
+    const askTool = listed.result.tools[0];
+    assert.ok(askTool.inputSchema.properties.choices);
+    assert.ok(askTool.inputSchema.properties.images);
   });
 
-  it('exposes live Web UI URL and updates config', async () => {
+  it('exposes live Web UI URL and applies scenario presets via config tool', async () => {
     const urlRes = await client.request('tools/call', { name: 'human_subagent_ui_url', arguments: {} });
     uiUrl = urlRes.result.content[0].text.trim();
     assert.match(uiUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -129,24 +132,26 @@ describe('MCP Server E2E', () => {
       name: 'human_subagent_config',
       arguments: {
         delegation_bias: 77,
-        timeout_seconds: 30,
-        subagent_description: 'E2E 人类子 Agent',
+        timeout_seconds: 0,
+        preset: 'study',
       },
     });
     const parsed = JSON.parse(cfgRes.result.content[0].text);
     assert.equal(parsed.config.delegationBias, 77);
-    assert.equal(parsed.config.timeoutSeconds, 30);
-    assert.equal(parsed.config.subagentDescription, 'E2E 人类子 Agent');
-    assert.equal(parsed.stats.answeredCount, 0);
+    assert.equal(parsed.config.timeoutSeconds, 0);
+    assert.match(parsed.config.subagentDescription, /学习伙伴/);
+    assert.equal(parsed.bias_band.band, 'high');
+    assert.equal(parsed.available_presets.length, 5);
   });
 
-  it('resolves ask_human_subagent via HTTP submit', async () => {
+  it('resolves ask_human_subagent with choices via HTTP choiceIndex submit', async () => {
     const callPromise = client.request('tools/call', {
       name: 'ask_human_subagent',
       arguments: {
-        task: 'How many r in strawberry?',
-        role: 'Tokenizer Judge',
-        context: 'Classic LLM test',
+        task: '单词 strawberry 里有几个字母 r？',
+        role: '主动学习',
+        context: 'Tokenizer 辨析题',
+        choices: ['2 个', '3 个', '4 个'],
         timeout_seconds: 15,
       },
     });
@@ -159,20 +164,20 @@ describe('MCP Server E2E', () => {
       await new Promise((r) => setTimeout(r, 40));
     }
     assert.ok(pendingTask, 'Expected pending task in Web UI');
-    assert.equal(pendingTask.context, 'Classic LLM test');
+    assert.deepEqual(pendingTask.choices, ['2 个', '3 个', '4 个']);
 
-    const sub = await fetch(`${uiUrl}/api/tasks/${pendingTask.id}/submit`, {
+    const sub = await fetch(`${uiUrl}/api/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answer: '3 个 r！' }),
+      body: JSON.stringify({ id: pendingTask.id, choiceIndex: 1 }),
     });
     assert.equal(sub.status, 200);
 
     const resp = await callPromise;
     const payload = JSON.parse(resp.result.content[0].text);
     assert.equal(payload.status, 'answered');
-    assert.equal(payload.answer, '3 个 r！');
-    assert.equal(payload.role, 'Tokenizer Judge');
+    assert.equal(payload.answer, '3 个');
+    assert.equal(payload.choice_index, 1);
     assert.ok(payload.est_tokens_per_sec > 0);
   });
 
@@ -211,11 +216,10 @@ describe('MCP Server E2E', () => {
     }
   });
 
-  it('handles cancellation, timeout, history inspection/clear, and error cases', async () => {
-    // Cancel flow
+  it('handles cancellation, timeout, validation errors, and history clear', async () => {
     const cancelPromise = client.request('tools/call', {
       name: 'ask_human_subagent',
-      arguments: { task: 'Please reject me', timeout_seconds: 15 },
+      arguments: { task: 'Please hand back', timeout_seconds: 15 },
     });
     let pendingTask = null;
     for (let i = 0; i < 30; i += 1) {
@@ -242,12 +246,24 @@ describe('MCP Server E2E', () => {
     const timeoutPayload = JSON.parse(timeoutRes.result.content[0].text);
     assert.equal(timeoutPayload.status, 'timeout');
 
-    // Validation error (empty task)
-    const invalidRes = await client.request('tools/call', {
+    // Validation errors: empty task, bad choices, HTTPS image
+    const invalidTask = await client.request('tools/call', {
       name: 'ask_human_subagent',
       arguments: { task: '   ' },
     });
-    assert.equal(invalidRes.result.isError, true);
+    assert.equal(invalidTask.result.isError, true);
+
+    const invalidChoices = await client.request('tools/call', {
+      name: 'ask_human_subagent',
+      arguments: { task: 'Bad choices', choices: ['only-one'] },
+    });
+    assert.equal(invalidChoices.result.isError, true);
+
+    const invalidImage = await client.request('tools/call', {
+      name: 'ask_human_subagent',
+      arguments: { task: 'Bad image', images: ['https://example.com/x.png'] },
+    });
+    assert.equal(invalidImage.result.isError, true);
 
     // Unknown tool
     const unknownRes = await client.request('tools/call', {
@@ -256,7 +272,7 @@ describe('MCP Server E2E', () => {
     });
     assert.equal(unknownRes.error.code, -32601);
 
-    // History tool + clear
+    // History inspect + clear
     const histRes = await client.request('tools/call', {
       name: 'human_subagent_history',
       arguments: { limit: 10 },

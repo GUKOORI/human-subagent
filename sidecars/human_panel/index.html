@@ -3,834 +3,1193 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>人类子 Agent · Human Subagent</title>
+<title>让用户当子 Agent · Human Subagent</title>
 <style>
   :root {
-    --bg: #090c16;
-    --bg-glow: #171d38;
-    --card: rgba(18, 23, 42, 0.9);
-    --card-soft: rgba(13, 17, 33, 0.78);
-    --border: rgba(124, 140, 255, 0.24);
-    --border-hot: rgba(244, 114, 182, 0.65);
-    --accent: #7c8cff;
-    --pink: #f472b6;
-    --gold: #fbbf24;
-    --cyan: #38bdf8;
-    --green: #34d399;
-    --danger: #fb7185;
-    --text: #eef2ff;
-    --muted: #94a3b8;
+    --bg-base: #111318;
+    --bg-layer-1: #171a21;
+    --bg-layer-2: #1f232d;
+    --bg-overlay: #181b23;
+    --border-l1: rgba(255, 255, 255, 0.09);
+    --border-l2: rgba(255, 255, 255, 0.16);
+    --label-primary: #eceff4;
+    --label-secondary: #98a2b3;
+    --brand-primary: #5b8cff;
+    --brand-hover: #719cff;
+    --brand-soft: rgba(91, 140, 255, 0.14);
+    --brand-fg: #0d1220;
+    --ok: #34d399;
+    --warn: #f59e0b;
+    --err: #f87171;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg-base: #f5f6f8;
+      --bg-layer-1: #ffffff;
+      --bg-layer-2: #eef1f5;
+      --bg-overlay: #ffffff;
+      --border-l1: rgba(15, 23, 42, 0.10);
+      --border-l2: rgba(15, 23, 42, 0.18);
+      --label-primary: #111827;
+      --label-secondary: #64748b;
+      --brand-primary: #2563eb;
+      --brand-hover: #1d4ed8;
+      --brand-soft: rgba(37, 99, 235, 0.10);
+      --brand-fg: #ffffff;
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #dc2626;
+    }
   }
   * { box-sizing: border-box; }
   html, body {
     margin: 0;
     padding: 0;
+    background: var(--bg-base);
+    color: var(--label-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
     min-height: 100vh;
-    background: radial-gradient(circle at 15% 0%, var(--bg-glow) 0%, var(--bg) 58%);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
-    font-size: 13px;
-    line-height: 1.5;
   }
-  .wrap {
-    max-width: 760px;
+  .shell {
+    max-width: 680px;
     margin: 0 auto;
-    padding: 12px;
-  }
-  .header {
+    padding: 14px;
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* Top navigation bar */
+  .topbar {
+    display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: space-between;
+    gap: 10px;
     flex-wrap: wrap;
-    padding: 12px 14px;
-    border-radius: 14px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    margin-bottom: 10px;
+    padding: 10px 14px;
+    border: 1px solid var(--border-l1);
+    border-radius: var(--radius);
+    background: var(--bg-overlay);
   }
   .brand {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-weight: 700;
-    font-size: 15px;
-    letter-spacing: 0.01em;
+    min-width: 0;
   }
-  .brand-sub {
-    font-size: 11px;
-    color: var(--muted);
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: var(--label-secondary);
+  }
+  .dot.active {
+    background: var(--brand-primary);
+    animation: pulse 1.4s ease-in-out infinite;
+  }
+  .dot.online { background: var(--ok); }
+  .dot.offline { background: var(--err); }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+  .brand-title {
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--bg-layer-2);
+    border: 1px solid var(--border-l1);
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--label-secondary);
+    padding: 4px 10px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 12px;
     font-weight: 500;
-  }
-  .pill {
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 5px;
+  }
+  .tab.active {
+    background: var(--bg-layer-1);
+    color: var(--label-primary);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+  }
+  .pill-count {
     font-size: 11px;
-    font-weight: 600;
-    padding: 3px 9px;
+    font-variant-numeric: tabular-nums;
+    padding: 0 6px;
     border-radius: 999px;
-    background: rgba(56, 189, 248, 0.14);
-    color: var(--cyan);
-    border: 1px solid rgba(56, 189, 248, 0.35);
-    white-space: nowrap;
-  }
-  .pill.hot {
-    background: rgba(244, 114, 182, 0.16);
-    color: #fbcfe8;
-    border-color: rgba(244, 114, 182, 0.55);
-  }
-  .pill.ok {
-    background: rgba(52, 211, 153, 0.14);
-    color: var(--green);
-    border-color: rgba(52, 211, 153, 0.35);
-  }
-  .pill.warn {
-    background: rgba(251, 191, 36, 0.14);
-    color: var(--gold);
-    border-color: rgba(251, 191, 36, 0.35);
-  }
-  .pill.danger {
-    background: rgba(251, 113, 133, 0.14);
-    color: var(--danger);
-    border-color: rgba(251, 113, 133, 0.38);
+    background: var(--brand-soft);
+    color: var(--brand-primary);
+    font-weight: 600;
   }
 
-  .telemetry {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
+  /* Task card (1:1 inspired by cancanqiqi/dsh-human-subagent) */
+  .aus-card {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-l2);
+    border-radius: var(--radius);
+    background: var(--bg-overlay);
+    overflow: hidden;
   }
-  @media (min-width: 560px) {
-    .telemetry { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .aus-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border-l1);
   }
-  .stat-card {
-    background: var(--card-soft);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 9px 11px;
-    min-width: 0;
+  .aus-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-top: 7px;
+    border-radius: 50%;
+    background: var(--brand-primary);
+    animation: pulse 1.4s ease-in-out infinite;
   }
-  .stat-label {
-    font-size: 11px;
-    color: var(--muted);
-    margin-bottom: 2px;
-  }
-  .stat-val {
+  .aus-heading { min-width: 0; flex: 1; }
+  .aus-title {
+    margin: 0;
     font-size: 15px;
-    font-weight: 700;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .stat-val.tier {
-    font-size: 12px;
-    color: var(--pink);
-  }
-  .stat-sub {
-    font-size: 10px;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .panel {
-    background: var(--card-soft);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 12px 14px;
-    margin-bottom: 12px;
-  }
-  .bias-row {
+    font-weight: 600;
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 8px;
-    margin-bottom: 6px;
     flex-wrap: wrap;
   }
-  .bias-title {
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .bias-title strong {
-    color: var(--pink);
-    font-size: 14px;
-  }
-  .bias-mood {
+  .role-tag {
     font-size: 11px;
-    color: var(--cyan);
-  }
-  input[type=range] {
-    width: 100%;
-    accent-color: var(--pink);
-    cursor: pointer;
-    margin: 4px 0 10px;
-  }
-  .cfg-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    flex-wrap: wrap;
-    padding-top: 8px;
-    border-top: 1px solid rgba(124, 140, 255, 0.14);
-  }
-  .timeout-group {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: var(--muted);
-  }
-  .num-input {
-    width: 72px;
-    background: rgba(9, 12, 22, 0.9);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    color: var(--text);
-    padding: 4px 8px;
-    font-size: 12px;
-    font-family: ui-monospace, Consolas, monospace;
-    outline: none;
-  }
-  .num-input:focus { border-color: var(--accent); }
-
-  .desc-editor {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px dashed rgba(124, 140, 255, 0.22);
-    display: none;
-  }
-  .desc-editor.open { display: block; }
-  .desc-editor textarea {
-    min-height: 64px;
-    font-size: 12px;
-  }
-
-  .section-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin: 12px 2px 8px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--muted);
-    letter-spacing: 0.03em;
-  }
-
-  .card {
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 13px;
-    margin-bottom: 10px;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
-  }
-  .card.pending {
-    border-color: var(--border-hot);
-    box-shadow: 0 0 24px rgba(124, 140, 255, 0.2), 0 8px 24px rgba(0, 0, 0, 0.38);
-  }
-  .card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-    flex-wrap: wrap;
-  }
-  .role {
-    font-weight: 700;
-    color: var(--pink);
-    font-size: 13px;
-    word-break: break-word;
-  }
-  .task-id {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 11px;
-    color: var(--muted);
     font-weight: 500;
-  }
-  .timer {
-    font-family: ui-monospace, Consolas, monospace;
-    font-size: 12px;
-    color: var(--gold);
-    font-weight: 700;
-    padding: 2px 8px;
+    padding: 1px 8px;
     border-radius: 999px;
-    background: rgba(251, 191, 36, 0.12);
-    border: 1px solid rgba(251, 191, 36, 0.3);
+    border: 1px solid var(--border-l1);
+    background: var(--bg-layer-2);
+    color: var(--label-secondary);
   }
-  .timer.urgent {
-    color: var(--danger);
-    background: rgba(251, 113, 133, 0.16);
-    border-color: rgba(251, 113, 133, 0.5);
-  }
-  .ctx-box {
+  .aus-hint {
+    margin: 2px 0 0;
+    color: var(--label-secondary);
     font-size: 12px;
-    color: #cbd5e1;
-    background: rgba(56, 189, 248, 0.08);
-    border-left: 3px solid var(--cyan);
-    padding: 7px 10px;
-    border-radius: 6px;
-    margin-bottom: 8px;
-    white-space: pre-wrap;
-    word-break: break-word;
   }
-  .ctx-label {
+  .aus-timer {
+    flex: none;
+    padding: 2px 9px;
+    border: 1px solid var(--border-l1);
+    border-radius: 999px;
+    background: var(--bg-layer-2);
+    color: var(--label-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+  .aus-timer.warn {
+    color: var(--warn);
+    border-color: rgba(245, 158, 11, 0.45);
+  }
+  .aus-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+  }
+  .aus-label {
+    margin: 4px 0 0;
+    color: var(--label-secondary);
     font-size: 11px;
-    color: var(--cyan);
     font-weight: 600;
-    margin-bottom: 2px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
-  .task-text {
+  .aus-label:first-child { margin-top: 0; }
+  .aus-task {
+    margin: 0 0 4px;
     white-space: pre-wrap;
-    word-break: break-word;
-    line-height: 1.55;
-    font-size: 13.5px;
-    background: rgba(7, 10, 20, 0.72);
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .aus-context {
+    margin: 0 0 4px;
     padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    margin-bottom: 10px;
-  }
-  textarea {
-    width: 100%;
-    min-height: 82px;
-    border-radius: 10px;
-    padding: 10px 11px;
-    background: rgba(8, 12, 24, 0.92);
-    color: var(--text);
+    border-radius: 8px;
+    border: 1px solid var(--border-l1);
+    background: var(--bg-layer-1);
+    color: var(--label-secondary);
     font-size: 13px;
-    border: 1px solid rgba(124, 140, 255, 0.38);
-    resize: vertical;
-    outline: none;
-    font-family: inherit;
-    line-height: 1.5;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
-  textarea:focus {
-    border-color: var(--pink);
-    box-shadow: 0 0 0 2px rgba(244, 114, 182, 0.16);
+  .aus-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0;
   }
-  .card-foot {
+  .aus-img-btn {
+    border: 1px solid var(--border-l1);
+    border-radius: 8px;
+    padding: 4px;
+    background: var(--bg-layer-1);
+    cursor: zoom-in;
+    max-width: 100%;
+    transition: border-color 0.15s;
+  }
+  .aus-img-btn:hover { border-color: var(--brand-primary); }
+  .aus-task-image {
+    display: block;
+    max-width: 240px;
+    max-height: 180px;
+    object-fit: contain;
+    border-radius: 5px;
+  }
+  .aus-img-loading {
+    font-size: 12px;
+    color: var(--label-secondary);
+    padding: 14px 18px;
+  }
+  dialog.aus-lightbox {
+    border: 1px solid var(--border-l2);
+    border-radius: 12px;
+    background: var(--bg-overlay);
+    color: var(--label-primary);
+    padding: 12px;
+    max-width: 94vw;
+    max-height: 92vh;
+  }
+  dialog.aus-lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.72);
+  }
+  .lightbox-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    margin-top: 8px;
-    flex-wrap: wrap;
-  }
-  .hint {
-    font-size: 11px;
-    color: var(--muted);
-  }
-  .actions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  button {
-    border: none;
-    border-radius: 9px;
-    padding: 7px 13px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
-  }
-  button:hover:not(:disabled) { filter: brightness(1.1); }
-  button:active:not(:disabled) { transform: scale(0.97); }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-submit {
-    background: linear-gradient(135deg, #6f82ff, #ec5aa6);
-    color: #fff;
-  }
-  .btn-cancel {
-    background: rgba(148, 163, 184, 0.14);
-    color: var(--muted);
-    border: 1px solid rgba(148, 163, 184, 0.28);
-  }
-  .btn-ghost {
-    background: rgba(124, 140, 255, 0.1);
-    color: #c7d2fe;
-    border: 1px solid rgba(124, 140, 255, 0.28);
-    padding: 5px 10px;
-    font-size: 11px;
-  }
-  .ans-box {
-    margin-top: 6px;
-    padding: 8px 10px;
-    border-radius: 9px;
-    background: rgba(56, 189, 248, 0.08);
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    font-size: 12.5px;
-    white-space: pre-wrap;
-    word-break: break-word;
-  }
-  .meta {
-    font-size: 11px;
-    color: var(--cyan);
-    margin-top: 8px;
-    display: flex;
     gap: 12px;
+    margin-bottom: 10px;
+  }
+  .lightbox-img {
+    display: block;
+    max-width: 86vw;
+    max-height: 78vh;
+    object-fit: contain;
+    margin: 0 auto;
+    border-radius: 6px;
+  }
+
+  /* Single-choice fieldset */
+  .aus-choices {
+    border: 1px solid var(--border-l1);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 4px 0 0;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    background: var(--bg-layer-1);
+  }
+  .aus-choices legend {
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--label-secondary);
+  }
+  .choice-opt {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .choice-opt:hover { background: var(--bg-layer-2); }
+  .choice-opt.selected {
+    background: var(--brand-soft);
+    border-color: var(--brand-primary);
+  }
+  .choice-opt input[type="radio"] {
+    margin-top: 3px;
+    accent-color: var(--brand-primary);
+    flex: none;
+  }
+
+  .aus-input, .aus-textarea, .aus-select, .aus-number {
+    border: 1px solid var(--border-l1);
+    border-radius: 8px;
+    background: var(--bg-layer-1);
+    color: var(--label-primary);
+    font: inherit;
+  }
+  .aus-input {
+    width: 100%;
+    min-height: 96px;
+    margin-top: 4px;
+    padding: 10px 12px;
+    resize: vertical;
+  }
+  .aus-input:focus, .aus-textarea:focus, .aus-select:focus, .aus-number:focus {
+    outline: none;
+    border-color: var(--brand-primary);
+  }
+  .aus-input::placeholder, .aus-textarea::placeholder {
+    color: var(--label-secondary);
+  }
+  .aus-error {
+    margin: 2px 0 0;
+    color: var(--err);
+    font-size: 12px;
+  }
+  .aus-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     flex-wrap: wrap;
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--border-l1);
   }
-  .empty {
+  .footer-hint {
+    font-size: 11px;
+    color: var(--label-secondary);
+  }
+  .footer-btns {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .aus-button {
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity 0.12s, background 0.12s;
+  }
+  .aus-button:disabled { cursor: default; opacity: 0.52; }
+  .aus-button-quiet {
+    border-color: var(--border-l2);
+    background: transparent;
+    color: var(--label-secondary);
+  }
+  .aus-button-quiet:hover:not(:disabled) {
+    color: var(--label-primary);
+    background: var(--bg-layer-2);
+  }
+  .aus-button-primary {
+    background: var(--brand-primary);
+    color: var(--brand-fg);
+    font-weight: 600;
+  }
+  .aus-button-primary:hover:not(:disabled) {
+    background: var(--brand-hover);
+  }
+
+  /* Idle panel */
+  .empty-card {
+    border: 1px solid var(--border-l1);
+    border-radius: var(--radius);
+    background: var(--bg-overlay);
+    padding: 26px 18px;
     text-align: center;
-    padding: 34px 16px;
-    color: var(--muted);
-    background: var(--card-soft);
-    border-radius: 14px;
-    border: 1px dashed var(--border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
   }
-  .empty h3 {
-    margin: 0 0 6px;
-    font-size: 14px;
-    color: var(--text);
+  .empty-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
   }
-  .empty p {
+  .empty-sub {
     margin: 0;
     font-size: 12px;
+    color: var(--label-secondary);
+    max-width: 460px;
   }
-  .toast {
-    position: fixed;
-    right: 14px;
-    bottom: 14px;
-    padding: 8px 13px;
-    border-radius: 10px;
-    background: rgba(20, 26, 48, 0.96);
-    border: 1px solid rgba(52, 211, 153, 0.5);
-    color: var(--green);
+  .queue-note {
     font-size: 12px;
-    font-weight: 600;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    opacity: 0;
-    pointer-events: none;
-    transform: translateY(8px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
-    z-index: 99;
+    color: var(--label-secondary);
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px dashed var(--border-l2);
+    text-align: center;
   }
-  .toast.show { opacity: 1; transform: translateY(0); }
-  .toast.err { border-color: rgba(251, 113, 133, 0.6); color: var(--danger); }
+
+  /* Settings panel (1:1 inspired by SettingsPage) */
+  .aus-config {
+    border: 1px solid var(--border-l1);
+    border-radius: var(--radius);
+    background: var(--bg-overlay);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .aus-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .aus-field-label {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .aus-field-help {
+    margin: 0;
+    color: var(--label-secondary);
+    font-size: 12px;
+  }
+  .aus-field-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .aus-range {
+    flex: 1;
+    min-width: 140px;
+    accent-color: var(--brand-primary);
+  }
+  .aus-number {
+    width: 84px;
+    padding: 5px 9px;
+    font-variant-numeric: tabular-nums;
+  }
+  .aus-select {
+    width: 100%;
+    padding: 7px 10px;
+  }
+  .aus-textarea {
+    width: 100%;
+    min-height: 110px;
+    padding: 9px 11px;
+    resize: vertical;
+  }
+  .aus-config-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .aus-status { font-size: 12px; color: var(--label-secondary); }
+  .aus-status-ok { color: var(--ok); }
+  .aus-status-error { color: var(--err); }
+
+  /* History & telemetry panel */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  @media (max-width: 440px) {
+    .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .stat-box {
+    border: 1px solid var(--border-l1);
+    border-radius: 8px;
+    background: var(--bg-overlay);
+    padding: 10px 12px;
+  }
+  .stat-k {
+    font-size: 11px;
+    color: var(--label-secondary);
+  }
+  .stat-v {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+  .tier-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border: 1px solid var(--border-l1);
+    border-radius: var(--radius);
+    background: var(--bg-overlay);
+  }
+  .tier-name { font-weight: 600; font-size: 13px; }
+  .tier-sub { font-size: 12px; color: var(--label-secondary); }
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hist-item {
+    border: 1px solid var(--border-l1);
+    border-radius: 8px;
+    background: var(--bg-overlay);
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hist-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--label-secondary);
+  }
+  .hist-task {
+    font-size: 13px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .hist-ans {
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    background: var(--bg-layer-1);
+    border: 1px solid var(--border-l1);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .badge {
+    font-size: 11px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border-l1);
+    background: var(--bg-layer-2);
+    color: var(--label-secondary);
+  }
+  .badge.ok { color: var(--ok); }
+  .badge.warn { color: var(--warn); }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="header">
+<div class="shell">
+  <header class="topbar">
     <div class="brand">
-      <span aria-hidden="true">🐱</span>
-      <div>
-        <div>人类子 Agent 调度台</div>
-        <div class="brand-sub">Human Subagent v1.1</div>
+      <span id="connDot" class="dot online" aria-hidden="true"></span>
+      <span class="brand-title">让用户当子 Agent</span>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="视图切换">
+      <button class="tab active" data-tab="task" role="tab" aria-selected="true">
+        任务 <span id="pendingPill" class="pill-count hidden">0</span>
+      </button>
+      <button class="tab" data-tab="settings" role="tab" aria-selected="false">设置</button>
+      <button class="tab" data-tab="history" role="tab" aria-selected="false">历史</button>
+    </nav>
+  </header>
+
+  <main id="panelTask"></main>
+
+  <section id="panelSettings" class="aus-config hidden" aria-label="插件配置">
+    <div class="aus-field">
+      <label class="aus-field-label" for="cfgBiasNum">派发倾向 (delegationBias)</label>
+      <div class="aus-field-row">
+        <input id="cfgBiasRange" class="aus-range" type="range" min="0" max="100" step="1" value="50" />
+        <input id="cfgBiasNum" class="aus-number" type="number" min="0" max="100" step="1" value="50" />
+        <span class="aus-field-help">/ 100</span>
       </div>
+      <p id="cfgBiasHelp" class="aus-field-help">平衡 —— 需要外部判断或信息时才派发。</p>
     </div>
-    <div id="statusBadge" class="pill">🟢 待命监听中</div>
-  </div>
 
-  <div class="telemetry">
-    <div class="stat-card">
-      <div class="stat-label">已交卷</div>
-      <div class="stat-val" id="statAnswered">0</div>
-      <div class="stat-sub" id="statTotal">总计 0 项</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">平均速率</div>
-      <div class="stat-val" id="statTps">-</div>
-      <div class="stat-sub" id="statElapsed">均值耗时 -</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">接单率</div>
-      <div class="stat-val" id="statAccept">-</div>
-      <div class="stat-sub" id="statReject">拒接 0 · 超时 0</div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-label">人类模型段位</div>
-      <div class="stat-val tier" id="statTierBadge">🔮 待测小模型</div>
-      <div class="stat-sub" id="statTierName">Human-Uncalibrated</div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <div class="bias-row">
-      <div class="bias-title">
-        甩锅倾向 (delegationBias): <strong id="biasVal">65</strong> / 100
+    <div class="aus-field">
+      <label class="aus-field-label" for="cfgTimeout">等待上限（秒）</label>
+      <div class="aus-field-row">
+        <input id="cfgTimeout" class="aus-number" type="number" min="0" max="2147483" step="1" value="0" />
+        <span class="aus-field-help">0 = 一直等待</span>
       </div>
-      <div class="bias-mood" id="biasMood">⚡ 积极甩锅</div>
-    </div>
-    <input id="biasRange" type="range" min="0" max="100" value="65" aria-label="甩锅倾向" />
-
-    <div class="cfg-row">
-      <label class="timeout-group">
-        默认限时
-        <input id="timeoutInput" class="num-input" type="number" min="0" max="86400" step="5" value="60" />
-        秒 <span style="opacity:.75">(0=不限)</span>
-      </label>
-      <button id="toggleDescBtn" class="btn-ghost" type="button">✏️ 编辑人设说明</button>
+      <p class="aus-field-help">主 Agent 等待你回答的最长时间，超时后本次调用以超时结束。</p>
     </div>
 
-    <div id="descEditor" class="desc-editor">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:5px;">人类子 Agent 能力描述（主 Agent 委派任务时参考）：</div>
-      <textarea id="descInput" placeholder="例如：擅长直觉判断、审美把关、逻辑推理与反 AI 幻觉核查..."></textarea>
-      <div class="actions" style="justify-content:flex-end;margin-top:6px;">
-        <button id="saveDescBtn" class="btn-submit" type="button">保存人设</button>
-      </div>
+    <p class="aus-field-help">
+      这是一个倾向值，不是强制开关：它通过 PreInvocation 钩子动态调整主 Agent 委派任务的意愿。它自己能直接完成的事（如打招呼或查询本机文件）依然不会弹卡片。
+    </p>
+
+    <div class="aus-field">
+      <label class="aus-field-label" for="cfgPreset">描述预设</label>
+      <select id="cfgPreset" class="aus-select">
+        <option value="">载入预设…</option>
+      </select>
+      <p class="aus-field-help">载入仅替换下方草稿；可继续修改，点击「保存」后生效。</p>
     </div>
-  </div>
 
-  <div id="pendingSection"></div>
+    <div class="aus-field">
+      <label class="aus-field-label" for="cfgDesc">向主 Agent 描述这个子 Agent</label>
+      <textarea id="cfgDesc" class="aus-textarea" maxlength="2000" placeholder="这个子 Agent 擅长什么？主 Agent 该把什么样的任务交给它？"></textarea>
+      <span id="cfgDescCount" class="aus-field-help">0 / 2000</span>
+      <p class="aus-field-help">这段文字会作为对该子 Agent 的描述注入主 Agent 上下文；留空则只用默认描述。</p>
+    </div>
 
-  <div class="section-head">
-    <span id="historyHeading">📜 历史记录 (0)</span>
-    <button id="clearHistoryBtn" class="btn-ghost" type="button" disabled>清空历史</button>
-  </div>
-  <div id="historySection"></div>
+    <div class="aus-config-actions">
+      <button id="btnSaveCfg" type="button" class="aus-button aus-button-primary">保存</button>
+      <button id="btnReloadCfg" type="button" class="aus-button aus-button-quiet">重新读取</button>
+      <span id="cfgStatus" class="aus-status" role="status"></span>
+    </div>
+  </section>
+
+  <section id="panelHistory" class="hidden" aria-label="历史与统计"></section>
 </div>
 
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<dialog id="imgLightbox" class="aus-lightbox" aria-label="图片预览">
+  <div class="lightbox-top">
+    <span id="lightboxCaption" style="font-size:12px;color:var(--label-secondary)"></span>
+    <button id="btnCloseLightbox" type="button" class="aus-button aus-button-quiet">关闭预览 (Esc)</button>
+  </div>
+  <img id="lightboxImg" class="lightbox-img" alt="任务附图大图" />
+</dialog>
 
 <script>
-const drafts = {};
-let lastTasksSig = "";
-let latestTasks = [];
-let biasTimer = null;
-let toastTimer = null;
-let editingBias = false;
-let editingTimeout = false;
-let editingDesc = false;
+(() => {
+  const BRIEF_LIMIT = 2000;
+  let activeTab = 'task';
+  let latestData = null;
+  let lastTaskSignature = '';
+  let lastHistorySignature = '';
+  let activeTaskId = null;
+  let draftText = {};
+  let draftChoice = {}; // taskId -> number (-1 = other, 0..N = choice index, null = none)
+  let imageCache = {};  // key "taskId:idx" -> dataUrl
+  let cfgDirty = false;
+  let cfgInitialized = false;
+  let busyTask = false;
+  let presetsList = [];
 
-function escapeHtml(s) {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
+  const $ = (id) => document.getElementById(id);
 
-function biasMoodText(v) {
-  const n = Number(v) || 0;
-  if (n === 0) return "🧊 完全禁甩（AI 自己干）";
-  if (n <= 25) return "🌿 佛系少甩锅";
-  if (n <= 55) return "🤝 适度委派人类";
-  if (n <= 80) return "⚡ 积极甩锅";
-  return "🔥 疯狂使唤人类！";
-}
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
 
-function showToast(msg, isError = false) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.className = "toast show" + (isError ? " err" : "");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.className = "toast"; }, 2200);
-}
+  function formatDurationSec(totalSec) {
+    const sec = Math.max(0, Math.floor(totalSec));
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  }
 
-async function postJson(url, body) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body || {})
+  function biasHelpText(bias) {
+    const v = Number(bias);
+    if (!Number.isFinite(v) || v < 0 || v > 100) return '倾向值须为 0–100 的整数。';
+    if (v === 0) return '已关闭主动委派 —— 仅在用户明确要求时调用。';
+    if (v < 25) return '低 —— 除非真的卡住，否则自己做完。';
+    if (v < 60) return '平衡 —— 需要外部判断或信息时才派发。';
+    if (v < 85) return '偏高 —— 倾向于把合适步骤派发给你。';
+    return '很高 —— 反转默认分工，只要你能帮上就先派发。';
+  }
+
+  function setTab(tab) {
+    activeTab = tab;
+    document.querySelectorAll('.tab').forEach((btn) => {
+      const isMe = btn.dataset.tab === tab;
+      btn.classList.toggle('active', isMe);
+      btn.setAttribute('aria-selected', isMe ? 'true' : 'false');
+    });
+    $('panelTask').classList.toggle('hidden', tab !== 'task');
+    $('panelSettings').classList.toggle('hidden', tab !== 'settings');
+    $('panelHistory').classList.toggle('hidden', tab !== 'history');
+  }
+
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.addEventListener('click', () => setTab(btn.dataset.tab));
   });
-  const data = await res.json().catch(() => ({ ok: false, error: "响应解析失败" }));
-  if (!res.ok || data.ok === false) {
-    throw new Error(data.error || ("HTTP " + res.status));
+
+  // Lightbox
+  $('btnCloseLightbox').addEventListener('click', () => $('imgLightbox').close());
+  $('imgLightbox').addEventListener('click', (e) => {
+    if (e.target === $('imgLightbox')) $('imgLightbox').close();
+  });
+
+  function openLightbox(src, name) {
+    $('lightboxImg').src = src;
+    $('lightboxCaption').textContent = name || '任务附图';
+    $('imgLightbox').showModal();
   }
-  return data;
-}
 
-const biasRange = document.getElementById("biasRange");
-const biasVal = document.getElementById("biasVal");
-const biasMood = document.getElementById("biasMood");
-const timeoutInput = document.getElementById("timeoutInput");
-const descEditor = document.getElementById("descEditor");
-const descInput = document.getElementById("descInput");
+  // Settings form bindings
+  function setCfgStatus(msg, kind = '') {
+    const el = $('cfgStatus');
+    el.textContent = msg;
+    el.className = 'aus-status' + (kind ? ` aus-status-${kind}` : '');
+  }
 
-biasRange.addEventListener("pointerdown", () => { editingBias = true; });
-biasRange.addEventListener("pointerup", () => { editingBias = false; });
-biasRange.addEventListener("blur", () => { editingBias = false; });
-biasRange.addEventListener("input", (e) => {
-  const v = Number(e.target.value);
-  biasVal.textContent = String(v);
-  biasMood.textContent = biasMoodText(v);
-  clearTimeout(biasTimer);
-  biasTimer = setTimeout(async () => {
+  function syncBiasUI(val) {
+    $('cfgBiasRange').value = val;
+    $('cfgBiasNum').value = val;
+    $('cfgBiasHelp').textContent = biasHelpText(val);
+  }
+
+  function markCfgDirty() {
+    cfgDirty = true;
+    setCfgStatus('有未保存的修改。');
+  }
+
+  $('cfgBiasRange').addEventListener('input', (e) => {
+    syncBiasUI(e.target.value);
+    markCfgDirty();
+  });
+  $('cfgBiasNum').addEventListener('input', (e) => {
+    const v = e.target.value;
+    if (v !== '' && Number.isFinite(Number(v))) {
+      $('cfgBiasRange').value = Math.max(0, Math.min(100, Number(v)));
+    }
+    $('cfgBiasHelp').textContent = biasHelpText(v);
+    markCfgDirty();
+  });
+  $('cfgTimeout').addEventListener('input', markCfgDirty);
+  $('cfgDesc').addEventListener('input', () => {
+    $('cfgDescCount').textContent = `${$('cfgDesc').value.length} / ${BRIEF_LIMIT}`;
+    markCfgDirty();
+  });
+  $('cfgPreset').addEventListener('change', (e) => {
+    const id = e.target.value;
+    if (!id) return;
+    const found = presetsList.find((p) => p.id === id);
+    if (found) {
+      $('cfgDesc').value = found.description;
+      $('cfgDescCount').textContent = `${found.description.length} / ${BRIEF_LIMIT}`;
+      markCfgDirty();
+    }
+    e.target.value = '';
+  });
+
+  $('btnSaveCfg').addEventListener('click', async () => {
+    const bias = Number($('cfgBiasNum').value);
+    const timeout = Number($('cfgTimeout').value);
+    const desc = $('cfgDesc').value;
+    if (!Number.isInteger(bias) || bias < 0 || bias > 100 || !Number.isInteger(timeout) || timeout < 0) {
+      setCfgStatus('倾向值须为 0–100，等待上限须为非负整数。', 'error');
+      return;
+    }
+    $('btnSaveCfg').disabled = true;
+    setCfgStatus('保存中…');
     try {
-      await postJson("/api/config", { delegationBias: v });
-      showToast("甩锅倾向已设为 " + v);
-    } catch (err) {
-      showToast("保存失败：" + err.message, true);
-    }
-  }, 140);
-});
-
-timeoutInput.addEventListener("focus", () => { editingTimeout = true; });
-timeoutInput.addEventListener("blur", () => { editingTimeout = false; });
-timeoutInput.addEventListener("change", async () => {
-  const v = Math.max(0, Math.min(86400, Math.round(Number(timeoutInput.value) || 0)));
-  timeoutInput.value = String(v);
-  try {
-    await postJson("/api/config", { timeoutSeconds: v });
-    showToast(v === 0 ? "已设为不限时作答" : ("默认限时已设为 " + v + " 秒"));
-  } catch (err) {
-    showToast("保存失败：" + err.message, true);
-  }
-});
-
-document.getElementById("toggleDescBtn").addEventListener("click", () => {
-  descEditor.classList.toggle("open");
-});
-
-descInput.addEventListener("focus", () => { editingDesc = true; });
-descInput.addEventListener("blur", () => { editingDesc = false; });
-
-document.getElementById("saveDescBtn").addEventListener("click", async () => {
-  try {
-    await postJson("/api/config", { subagentDescription: descInput.value });
-    editingDesc = false;
-    showToast("人设说明已保存 ✨");
-    poll();
-  } catch (err) {
-    showToast("保存失败：" + err.message, true);
-  }
-});
-
-document.getElementById("clearHistoryBtn").addEventListener("click", async () => {
-  try {
-    const out = await postJson("/api/history/clear", {});
-    showToast("已清空 " + (out.removed || 0) + " 条历史记录");
-    poll();
-  } catch (err) {
-    showToast("清空失败：" + err.message, true);
-  }
-});
-
-async function submitTask(id) {
-  const ta = document.querySelector('textarea[data-task-id="' + CSS.escape(id) + '"]');
-  const answer = (ta ? ta.value : "").trim();
-  if (!answer) {
-    showToast("写点回答再交卷呀~", true);
-    if (ta) ta.focus();
-    return;
-  }
-  try {
-    await postJson("/api/submit", { id, answer });
-    delete drafts[id];
-    showToast("已交卷给主 Agent ✨");
-    poll();
-  } catch (err) {
-    showToast("提交失败：" + err.message, true);
-  }
-}
-
-async function cancelTask(id) {
-  try {
-    await postJson("/api/cancel", { id });
-    delete drafts[id];
-    showToast("已摆烂拒接，退回主 Agent");
-    poll();
-  } catch (err) {
-    showToast("操作失败：" + err.message, true);
-  }
-}
-
-document.getElementById("pendingSection").addEventListener("click", (e) => {
-  const btn = e.target.closest("button[data-action]");
-  if (!btn) return;
-  const action = btn.getAttribute("data-action");
-  const id = btn.getAttribute("data-id");
-  if (!id) return;
-  if (action === "submit") submitTask(id);
-  else if (action === "cancel") cancelTask(id);
-});
-
-document.getElementById("pendingSection").addEventListener("input", (e) => {
-  const ta = e.target.closest("textarea[data-task-id]");
-  if (!ta) return;
-  const id = ta.getAttribute("data-task-id");
-  drafts[id] = ta.value;
-  const counter = document.querySelector('[data-char-count="' + CSS.escape(id) + '"]');
-  if (counter) counter.textContent = ta.value.trim().length + " 字 · Ctrl+Enter 交卷";
-});
-
-document.getElementById("pendingSection").addEventListener("keydown", (e) => {
-  const ta = e.target.closest("textarea[data-task-id]");
-  if (!ta) return;
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
-    const id = ta.getAttribute("data-task-id");
-    if (id) submitTask(id);
-  }
-});
-
-function renderTelemetry(stats) {
-  const s = stats || {};
-  document.getElementById("statAnswered").textContent = String(s.answeredCount ?? 0);
-  document.getElementById("statTotal").textContent = "总计 " + (s.totalCount ?? 0) + " 项";
-  document.getElementById("statTps").textContent = s.avgTps != null ? (s.avgTps + " tok/s") : "-";
-  document.getElementById("statElapsed").textContent = s.avgElapsedSec != null ? ("均耗 " + s.avgElapsedSec + "s") : "均耗 -";
-  document.getElementById("statAccept").textContent = s.acceptRate != null ? (s.acceptRate + "%") : "-";
-  document.getElementById("statReject").textContent = "拒接 " + (s.cancelledCount ?? 0) + " · 超时 " + (s.timeoutCount ?? 0);
-  const tier = s.modelTier || {};
-  document.getElementById("statTierBadge").textContent = tier.badge || "🔮 待测小模型";
-  document.getElementById("statTierName").textContent = tier.name || "Human-Uncalibrated";
-}
-
-function render(data) {
-  const cfg = data.config || {};
-  const tasks = Array.isArray(data.tasks) ? data.tasks : [];
-  latestTasks = tasks;
-
-  if (!editingBias && typeof cfg.delegationBias === "number") {
-    biasRange.value = String(cfg.delegationBias);
-    biasVal.textContent = String(cfg.delegationBias);
-    biasMood.textContent = biasMoodText(cfg.delegationBias);
-  }
-  if (!editingTimeout && typeof cfg.timeoutSeconds === "number") {
-    timeoutInput.value = String(cfg.timeoutSeconds);
-  }
-  if (!editingDesc && typeof cfg.subagentDescription === "string") {
-    descInput.value = cfg.subagentDescription;
-  }
-
-  renderTelemetry(data.stats);
-
-  const pending = tasks.filter((t) => t.status === "pending");
-  const history = tasks.filter((t) => t.status !== "pending");
-
-  const sb = document.getElementById("statusBadge");
-  if (pending.length > 0) {
-    sb.className = "pill hot";
-    sb.textContent = "🔥 " + pending.length + " 个任务等你作答";
-  } else {
-    sb.className = "pill";
-    sb.textContent = "🟢 待命监听中";
-  }
-
-  document.getElementById("historyHeading").textContent = "📜 历史记录 (" + history.length + ")";
-  document.getElementById("clearHistoryBtn").disabled = history.length === 0;
-
-  const sig = JSON.stringify(tasks.map((t) => [t.id, t.status, t.answer, t.elapsedSec, t.estTps]));
-  if (sig === lastTasksSig) {
-    updateTimers(pending);
-    return;
-  }
-  lastTasksSig = sig;
-
-  const pendingBox = document.getElementById("pendingSection");
-  if (pending.length > 0) {
-    pendingBox.innerHTML =
-      '<div class="section-head"><span>⚡ 待作答任务 (' + pending.length + ')</span></div>' +
-      pending.map((t) => {
-        const draftVal = drafts[t.id] || "";
-        const ctxBlock = t.context
-          ? '<div class="ctx-box"><div class="ctx-label">📎 上下文</div>' + escapeHtml(t.context) + '</div>'
-          : '';
-        return (
-          '<div class="card pending">' +
-            '<div class="card-top">' +
-              '<div class="role">⚡ ' + escapeHtml(t.role) + ' <span class="task-id">#' + escapeHtml(t.id) + '</span></div>' +
-              '<div class="timer" data-timer-id="' + escapeHtml(t.id) + '">⏳ 计算中...</div>' +
-            '</div>' +
-            ctxBlock +
-            '<div class="task-text">' + escapeHtml(t.task) + '</div>' +
-            '<textarea data-task-id="' + escapeHtml(t.id) + '" placeholder="输入你作为人类子 Agent 的回答（Ctrl+Enter 快速交卷）...">' + escapeHtml(draftVal) + '</textarea>' +
-            '<div class="card-foot">' +
-              '<div class="hint" data-char-count="' + escapeHtml(t.id) + '">' + draftVal.trim().length + ' 字 · Ctrl+Enter 交卷</div>' +
-              '<div class="actions">' +
-                '<button type="button" class="btn-cancel" data-action="cancel" data-id="' + escapeHtml(t.id) + '">摆烂拒接</button>' +
-                '<button type="button" class="btn-submit" data-action="submit" data-id="' + escapeHtml(t.id) + '">提交给主 Agent ✨</button>' +
-              '</div>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join("");
-  } else {
-    pendingBox.innerHTML = "";
-  }
-
-  const historyBox = document.getElementById("historySection");
-  if (!pending.length && !history.length) {
-    historyBox.innerHTML =
-      '<div class="empty">' +
-        '<h3>🌙 还没有收到主 Agent 派来的活</h3>' +
-        '<p>在对话里对猫猫说「把我当成子 Agent 派个活，测测我是多大的小模型」，任务卡片就会实时弹在这里！</p>' +
-      '</div>';
-  } else if (!history.length) {
-    historyBox.innerHTML = '<div class="empty"><p>暂无已完结的历史记录</p></div>';
-  } else {
-    historyBox.innerHTML = history.map((t) => {
-      let pillClass = "pill ok";
-      let statusLabel = "✅ 已交卷";
-      if (t.status === "cancelled") {
-        pillClass = "pill danger";
-        statusLabel = "🚫 已拒接";
-      } else if (t.status === "timeout") {
-        pillClass = "pill warn";
-        statusLabel = "⏰ 已超时";
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          delegationBias: bias,
+          timeoutSeconds: timeout,
+          subagentDescription: desc,
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok || body.ok === false) {
+        throw new Error(body.error || `HTTP ${res.status}`);
       }
-      const ctxBlock = t.context
-        ? '<div class="ctx-box"><div class="ctx-label">📎 上下文</div>' + escapeHtml(t.context) + '</div>'
-        : '';
-      const ansBlock = t.answer
-        ? '<div class="ans-box">💬 你的回答：' + escapeHtml(t.answer) + '</div>'
-        : '';
-      return (
-        '<div class="card">' +
-          '<div class="card-top">' +
-            '<div class="role">' + escapeHtml(t.role) + ' <span class="task-id">#' + escapeHtml(t.id) + '</span></div>' +
-            '<div class="' + pillClass + '">' + statusLabel + '</div>' +
-          '</div>' +
-          ctxBlock +
-          '<div class="task-text">' + escapeHtml(t.task) + '</div>' +
-          ansBlock +
-          '<div class="meta">' +
-            '<span>⏱ 耗时：' + escapeHtml(t.elapsedSec ?? "-") + 's</span>' +
-            (t.estTps != null ? ('<span>⚡ 输出速率：' + escapeHtml(t.estTps) + ' tok/s</span>') : '') +
-          '</div>' +
-        '</div>'
-      );
-    }).join("");
+      cfgDirty = false;
+      seedSettings(body.config);
+      setCfgStatus('已保存，下一步生效。', 'ok');
+      void poll();
+    } catch (err) {
+      setCfgStatus(`保存失败：${err.message || err}`, 'error');
+    } finally {
+      $('btnSaveCfg').disabled = false;
+    }
+  });
+
+  $('btnReloadCfg').addEventListener('click', () => {
+    cfgDirty = false;
+    if (latestData?.config) seedSettings(latestData.config);
+    setCfgStatus('已重新读取。');
+    void poll();
+  });
+
+  function seedSettings(cfg) {
+    if (!cfg) return;
+    syncBiasUI(cfg.delegationBias ?? 50);
+    $('cfgTimeout').value = cfg.timeoutSeconds ?? 0;
+    const desc = typeof cfg.subagentDescription === 'string' ? cfg.subagentDescription : '';
+    $('cfgDesc').value = desc;
+    $('cfgDescCount').textContent = `${desc.length} / ${BRIEF_LIMIT}`;
   }
 
-  updateTimers(pending);
-}
+  function populatePresets(presets) {
+    if (!Array.isArray(presets) || presetsList.length === presets.length) return;
+    presetsList = presets;
+    const sel = $('cfgPreset');
+    sel.innerHTML = '<option value="">载入预设…</option>' +
+      presets.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.zh)} (${escapeHtml(p.en)})</option>`).join('');
+  }
 
-function updateTimers(pending) {
-  const now = Date.now();
-  for (const t of pending) {
-    const el = document.querySelector('[data-timer-id="' + CSS.escape(t.id) + '"]');
-    if (!el) continue;
-    if (!t.deadlineAt) {
-      const sec = Math.max(0, Math.floor((now - t.createdAt) / 1000));
-      el.className = "timer";
-      el.textContent = "⏱ 已思考 " + sec + "s";
-    } else {
-      const left = Math.max(0, Math.ceil((t.deadlineAt - now) / 1000));
-      el.className = left <= 10 ? "timer urgent" : "timer";
-      el.textContent = "⏳ 剩余 " + left + "s";
+  async function ensureImagesLoaded(task) {
+    if (!task || !Array.isArray(task.images) || task.images.length === 0) return;
+    for (const img of task.images) {
+      const key = `${task.id}:${img.index}`;
+      if (imageCache[key]) continue;
+      imageCache[key] = 'loading';
+      try {
+        const res = await fetch('/api/image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ taskId: task.id, token: img.token, index: img.index }),
+        });
+        const body = await res.json();
+        if (res.ok && body.ok && body.dataUrl) {
+          imageCache[key] = body.dataUrl;
+          const slot = document.querySelector(`[data-img-slot="${key}"]`);
+          if (slot) {
+            slot.innerHTML = `<img class="aus-task-image" src="${escapeHtml(body.dataUrl)}" alt="${escapeHtml(img.name)}" />`;
+            slot.dataset.src = body.dataUrl;
+          }
+        } else {
+          imageCache[key] = 'error';
+        }
+      } catch {
+        imageCache[key] = 'error';
+      }
     }
   }
-}
 
-async function poll() {
-  try {
-    const r = await fetch("/api/tasks", { cache: "no-store" });
-    if (!r.ok) return;
-    const d = await r.json();
-    render(d);
-  } catch {
-    // ignore transient poll failure
+  function updateTaskTimer() {
+    const pending = (latestData?.tasks || []).filter((t) => t.status === 'pending');
+    if (!pending.length) return;
+    const t = pending[0];
+    const el = $('activeTimer');
+    if (!el) return;
+    const now = Date.now();
+    if (t.deadlineAt) {
+      const left = Math.max(0, Math.ceil((t.deadlineAt - now) / 1000));
+      el.textContent = `剩余 ${formatDurationSec(left)}`;
+      el.classList.toggle('warn', left <= 10);
+    } else {
+      const elapsed = Math.max(0, Math.floor((now - t.createdAt) / 1000));
+      el.textContent = formatDurationSec(elapsed);
+      el.classList.remove('warn');
+    }
   }
-}
 
-setInterval(() => {
-  updateTimers(latestTasks.filter((t) => t.status === "pending"));
-}, 500);
-setInterval(poll, 800);
-poll();
+  async function submitActiveTask(task) {
+    if (busyTask || !task) return;
+    const choices = Array.isArray(task.choices) ? task.choices : [];
+    const sel = draftChoice[task.id] ?? null;
+    const errEl = $('taskError');
+
+    const payload = { id: task.id };
+    if (choices.length > 0 && sel !== null && sel >= 0) {
+      payload.choiceIndex = sel;
+    } else {
+      const ta = $('taskInput');
+      const text = (ta ? ta.value : (draftText[task.id] || '')).trim();
+      if (!text) {
+        if (errEl) {
+          errEl.textContent = choices.length > 0 && sel === null ? '请先选择一个选项或填写回复。' : '请先输入内容再提交。';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+      payload.text = text;
+    }
+
+    busyTask = true;
+    const btnSub = $('btnSubmitTask');
+    if (btnSub) { btnSub.disabled = true; btnSub.textContent = '提交中…'; }
+    try {
+      const res = await fetch('/api/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const body = await res.json();
+      if (!res.ok || body.ok !== true) {
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
+      delete draftText[task.id];
+      delete draftChoice[task.id];
+      lastTaskSignature = '';
+      await poll();
+    } catch (err) {
+      if (errEl) {
+        errEl.textContent = `无法连接主 Agent，请保留此卡片后重试（${err.message || err}）`;
+        errEl.classList.remove('hidden');
+      }
+    } finally {
+      busyTask = false;
+      if (btnSub) { btnSub.disabled = false; btnSub.textContent = '提交给主 Agent'; }
+    }
+  }
+
+  async function cancelActiveTask(task) {
+    if (busyTask || !task) return;
+    busyTask = true;
+    try {
+      await fetch('/api/cancel', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: task.id }),
+      });
+      delete draftText[task.id];
+      delete draftChoice[task.id];
+      lastTaskSignature = '';
+      await poll();
+    } finally {
+      busyTask = false;
+    }
+  }
+
+  function renderTaskPanel(data) {
+    const pending = (data.tasks || []).filter((t) => t.status === 'pending');
+    const pill = $('pendingPill');
+    const connDot = $('connDot');
+    pill.textContent = String(pending.length);
+    pill.classList.toggle('hidden', pending.length === 0);
+    connDot.className = pending.length > 0 ? 'dot active' : 'dot online';
+
+    const first = pending[0] || null;
+    const sig = first
+      ? JSON.stringify([first.id, first.task, first.context, first.choices, first.images?.length || 0, pending.length])
+      : JSON.stringify(['idle', data.config?.delegationBias, data.config?.subagentDescription]);
+
+    if (first && first.id !== activeTaskId) {
+      activeTaskId = first.id;
+      if (activeTab !== 'task') setTab('task');
+    } else if (!first) {
+      activeTaskId = null;
+    }
+
+    if (sig === lastTaskSignature) {
+      updateTaskTimer();
+      return;
+    }
+    lastTaskSignature = sig;
+
+    const host = $('panelTask');
+    if (!first) {
+      const bias = data.config?.delegationBias ?? 50;
+      const brief = data.config?.subagentDescription || '';
+      const briefPreview = brief ? ` · 描述为「${brief.slice(0, 48)}${brief.length > 48 ? '…' : ''}」` : '';
+      host.innerHTML = `
+        <div class="empty-card">
+          <p class="empty-title">当前没有待处理任务</p>
+          <p class="empty-sub">派发倾向 ${escapeHtml(bias)}/100 · ${escapeHtml(biasHelpText(bias))}${escapeHtml(briefPreview)}</p>
+          <button type="button" class="aus-button aus-button-quiet" id="btnGotoSettings">调整派发倾向与预设</button>
+        </div>
+      `;
+      $('btnGotoSettings').addEventListener('click', () => setTab('settings'));
+      return;
+    }
+
+    const choices = Array.isArray(first.choices) ? first.choices : [];
+    const sel = draftChoice[first.id] ?? null;
+    const showTextarea = choices.length === 0 || sel === -1;
+    const currentText = draftText[first.id] || '';
+    const canSubmit = choices.length === 0 ? true : sel !== null;
+
+    const imagesHtml = Array.isArray(first.images) && first.images.length > 0
+      ? `
+        <p class="aus-label">附图（点击放大）</p>
+        <div class="aus-images">
+          ${first.images.map((img) => {
+            const key = `${first.id}:${img.index}`;
+            const cached = imageCache[key];
+            const inner = cached && cached.startsWith('data:')
+              ? `<img class="aus-task-image" src="${escapeHtml(cached)}" alt="${escapeHtml(img.name)}" />`
+              : `<span class="aus-img-loading">载入图片 ${img.index + 1}…</span>`;
+            return `<button type="button" class="aus-img-btn" data-img-slot="${escapeHtml(key)}" data-img-name="${escapeHtml(img.name)}" data-src="${cached && cached.startsWith('data:') ? escapeHtml(cached) : ''}" title="放大图片">${inner}</button>`;
+          }).join('')}
+        </div>
+      `
+      : '';
+
+    const choicesHtml = choices.length > 0
+      ? `
+        <fieldset class="aus-choices">
+          <legend>请选择一项</legend>
+          ${choices.map((c, idx) => `
+            <label class="choice-opt ${sel === idx ? 'selected' : ''}">
+              <input type="radio" name="aus-choice" value="${idx}" ${sel === idx ? 'checked' : ''} />
+              <span>${escapeHtml(c)}</span>
+            </label>
+          `).join('')}
+          <label class="choice-opt ${sel === -1 ? 'selected' : ''}">
+            <input type="radio" name="aus-choice" value="-1" ${sel === -1 ? 'checked' : ''} />
+            <span>其他（自定义回答）</span>
+          </label>
+        </fieldset>
+      `
+      : '';
+
+    host.innerHTML = `
+      <section class="aus-card" role="region" aria-label="主 Agent 派发给你的任务">
+        <header class="aus-header">
+          <span class="aus-dot" aria-hidden="true"></span>
+          <div class="aus-heading">
+            <h2 class="aus-title">
+              主 Agent 派发给你的任务
+              ${first.role && first.role !== '人类子 Agent' ? `<span class="role-tag">${escapeHtml(first.role)}</span>` : ''}
+            </h2>
+            <p class="aus-hint">主 Agent 正在等待你的回复。</p>
+          </div>
+          <span id="activeTimer" class="aus-timer" role="timer">00:00</span>
+        </header>
+        <div class="aus-body">
+          <p class="aus-label">任务</p>
+          <p class="aus-task">${escapeHtml(first.task)}</p>
+          ${first.context ? `<p class="aus-label">背景</p><div class="aus-context">${escapeHtml(first.context)}</div>` : ''}
+          ${imagesHtml}
+          ${choicesHtml}
+          <textarea id="taskInput" class="aus-input ${showTextarea ? '' : 'hidden'}" rows="5" placeholder="输入你的回复，然后提交给主 Agent…">${escapeHtml(currentText)}</textarea>
+          <p id="taskError" class="aus-error hidden" role="alert"></p>
+        </div>
+        <footer class="aus-footer">
+          <span class="footer-hint">Ctrl+Enter 快速提交</span>
+          <div class="footer-btns">
+            <button id="btnCancelTask" type="button" class="aus-button aus-button-quiet">交回任务</button>
+            <button id="btnSubmitTask" type="button" class="aus-button aus-button-primary" ${canSubmit ? '' : 'disabled'}>提交给主 Agent</button>
+          </div>
+        </footer>
+      </section>
+      ${pending.length > 1 ? `<div class="queue-note">队列中还有 ${pending.length - 1} 个待处理任务，完成当前任务后自动展示。</div>` : ''}
+    `;
+
+    // Wire events
+    host.querySelectorAll('input[name="aus-choice"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        const val = Number(radio.value);
+        draftChoice[first.id] = val;
+        host.querySelectorAll('.choice-opt').forEach((lbl) => {
+          const inp = lbl.querySelector('input');
+          lbl.classList.toggle('selected', Number(inp.value) === val);
+        });
+        const ta = $('taskInput');
+        if (ta) {
+          ta.classList.toggle('hidden', val !== -1);
+          if (val === -1) ta.focus();
+        }
+        const btnSub = $('btnSubmitTask');
+        if (btnSub) btnSub.disabled = false;
+        $('taskError')?.classList.add('hidden');
+      });
+    });
+
+    const ta = $('taskInput');
+    if (ta) {
+      ta.addEventListener('input', () => {
+        draftText[first.id] = ta.value;
+        $('taskError')?.classList.add('hidden');
+      });
+      ta.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          void submitActiveTask(first);
+        }
+      });
+    }
+
+    host.querySelectorAll('.aus-img-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const src = btn.dataset.src;
+        if (src) openLightbox(src, btn.dataset.imgName);
+      });
+    });
+
+    $('btnSubmitTask').addEventListener('click', () => void submitActiveTask(first));
+    $('btnCancelTask').addEventListener('click', () => void cancelActiveTask(first));
+
+    updateTaskTimer();
+    void ensureImagesLoaded(first);
+  }
+
+  function renderHistoryPanel(data) {
+    const settled = (data.tasks || []).filter((t) => t.status !== 'pending');
+    const stats = data.stats || {};
+    const sig = JSON.stringify([stats, settled.map((t) => [t.id, t.status, t.elapsedSec])]);
+    if (sig === lastHistorySignature) return;
+    lastHistorySignature = sig;
+
+    const tier = stats.modelTier || { name: 'Human-Uncalibrated', badge: '待测小模型', summary: '' };
+    const host = $('panelHistory');
+    host.innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-k">已交卷</div><div class="stat-v">${stats.answeredCount ?? 0}</div></div>
+        <div class="stat-box"><div class="stat-k">接单率</div><div class="stat-v">${stats.acceptRate != null ? stats.acceptRate + '%' : '—'}</div></div>
+        <div class="stat-box"><div class="stat-k">均耗时</div><div class="stat-v">${stats.avgElapsedSec != null ? stats.avgElapsedSec + 's' : '—'}</div></div>
+        <div class="stat-box"><div class="stat-k">均速率</div><div class="stat-v">${stats.avgTps != null ? stats.avgTps + ' tok/s' : '—'}</div></div>
+      </div>
+      <div class="tier-bar" style="margin-top:10px">
+        <div>
+          <div class="tier-name">${escapeHtml(tier.name)} · ${escapeHtml(tier.badge)}</div>
+          <div class="tier-sub">${escapeHtml(tier.summary || '')}</div>
+        </div>
+        ${settled.length > 0 ? '<button id="btnClearHist" type="button" class="aus-button aus-button-quiet">清空历史</button>' : ''}
+      </div>
+      <div class="history-list" style="margin-top:10px">
+        ${settled.length === 0
+          ? '<div class="empty-card"><p class="empty-sub">暂无已完结的历史任务。</p></div>'
+          : settled.map((t) => {
+              const badgeCls = t.status === 'answered' ? 'ok' : (t.status === 'timeout' ? 'warn' : '');
+              const label = t.status === 'answered' ? '已提交' : (t.status === 'cancelled' ? '已交回' : '已超时');
+              const meta = [
+                t.elapsedSec != null ? `${t.elapsedSec}s` : '',
+                t.estTps != null ? `${t.estTps} tok/s` : '',
+              ].filter(Boolean).join(' · ');
+              return `
+                <article class="hist-item">
+                  <div class="hist-top">
+                    <span>${escapeHtml(t.role || '人类子 Agent')} · #${escapeHtml(t.id)}</span>
+                    <span><span class="badge ${badgeCls}">${label}</span>${meta ? ' ' + escapeHtml(meta) : ''}</span>
+                  </div>
+                  <div class="hist-task">${escapeHtml(t.task)}</div>
+                  ${t.answer ? `<div class="hist-ans">${escapeHtml(t.answer)}</div>` : ''}
+                </article>
+              `;
+            }).join('')}
+      </div>
+    `;
+
+    const clearBtn = $('btnClearHist');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', async () => {
+        await fetch('/api/history/clear', { method: 'POST' });
+        lastHistorySignature = '';
+        await poll();
+      });
+    }
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch('/api/tasks', { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      latestData = data;
+      populatePresets(data.presets);
+      if (!cfgInitialized || !cfgDirty) {
+        cfgInitialized = true;
+        seedSettings(data.config);
+      }
+      renderTaskPanel(data);
+      renderHistoryPanel(data);
+    } catch {
+      $('connDot').className = 'dot offline';
+    }
+  }
+
+  setInterval(poll, 1000);
+  setInterval(updateTaskTimer, 1000);
+  void poll();
+})();
 </script>
 </body>
 </html>

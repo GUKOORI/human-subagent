@@ -9,13 +9,19 @@ import {
   MAX_HISTORY_TASKS,
   estimateTokens,
   computeStats,
+  sanitizeTaskForClient,
 } from '../lib/store.mjs';
+
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+  'base64',
+);
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'human-subagent-store-'));
 }
 
-describe('HumanSubagentStore', () => {
+describe('HumanSubagentStore v2', () => {
   let tmpDir;
   let store;
 
@@ -29,26 +35,32 @@ describe('HumanSubagentStore', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('returns default config and clamps config updates', () => {
+  it('uses original defaults (bias=50, timeout=0, desc="") and clamps config updates', () => {
+    assert.deepEqual(store.getConfig(), {
+      delegationBias: 50,
+      timeoutSeconds: 0,
+      subagentDescription: '',
+    });
     assert.deepEqual(store.getConfig(), DEFAULT_CONFIG);
 
     const updated = store.updateConfig({
       delegationBias: 150,
       timeoutSeconds: -10,
-      subagentDescription: '  擅长找 Bug  ',
+      subagentDescription: '  擅长找   Bug \n 复核方案  ',
     });
     assert.equal(updated.delegationBias, 100);
     assert.equal(updated.timeoutSeconds, 0);
-    assert.equal(updated.subagentDescription, '擅长找 Bug');
+    assert.equal(updated.subagentDescription, '擅长找 Bug 复核方案');
 
-    const snake = store.updateConfig({
+    // Empty description clears back to '' cleanly
+    const cleared = store.updateConfig({
       delegation_bias: -5,
-      timeout_seconds: 999999,
+      timeout_seconds: 9999999,
       subagent_description: '   ',
     });
-    assert.equal(snake.delegationBias, 0);
-    assert.equal(snake.timeoutSeconds, 86400);
-    assert.equal(snake.subagentDescription, DEFAULT_CONFIG.subagentDescription);
+    assert.equal(cleared.delegationBias, 0);
+    assert.equal(cleared.timeoutSeconds, 2147483);
+    assert.equal(cleared.subagentDescription, '');
   });
 
   it('runs task lifecycle: pending -> answered, cancelled, timeout', () => {
@@ -73,8 +85,8 @@ describe('HumanSubagentStore', () => {
     // Double settle returns null
     assert.equal(store.settleTask(t1.id, 'cancelled'), null);
 
-    // Cancel task
-    const t2 = store.createTask({ task: 'Task 2', timeout_seconds: 0 });
+    // Default timeout is 0 (infinite wait -> deadlineAt null)
+    const t2 = store.createTask({ task: 'Task 2' });
     assert.equal(t2.deadlineAt, null);
     const settled2 = store.settleTask(t2.id, 'cancelled');
     assert.equal(settled2.status, 'cancelled');
@@ -91,6 +103,71 @@ describe('HumanSubagentStore', () => {
     const loaded = store.getTask(t3.id);
     assert.equal(loaded.status, 'timeout');
     assert.ok(loaded.elapsedSec >= 0.1);
+  });
+
+  it('validates and settles single-choice presets and custom answers', () => {
+    assert.throws(() => store.createTask({ task: 'Too few', choices: ['Only one'] }), /2–8/);
+    assert.throws(() => store.createTask({ task: 'Dup', choices: ['A', 'A'] }), /distinct/);
+    assert.throws(
+      () => store.createTask({ task: 'Too many', choices: ['1', '2', '3', '4', '5', '6', '7', '8', '9'] }),
+      /2–8/,
+    );
+
+    const t1 = store.createTask({
+      task: 'Pick a database',
+      choices: ['SQLite', 'PostgreSQL', 'DuckDB'],
+    });
+    assert.deepEqual(t1.choices, ['SQLite', 'PostgreSQL', 'DuckDB']);
+
+    assert.throws(() => store.settleTask(t1.id, 'answered', { choiceIndex: 9 }), /invalid choiceIndex/);
+
+    const s1 = store.settleTask(t1.id, 'answered', { choiceIndex: 1 });
+    assert.equal(s1.status, 'answered');
+    assert.equal(s1.answer, 'PostgreSQL');
+    assert.equal(s1.selectedChoiceIndex, 1);
+
+    // Custom answer on a choice task ("Other")
+    const t2 = store.createTask({
+      task: 'Pick a language',
+      choices: ['Node.js', 'Python'],
+    });
+    const s2 = store.settleTask(t2.id, 'answered', { text: 'Rust' });
+    assert.equal(s2.answer, 'Rust');
+    assert.equal(s2.selectedChoiceIndex, null);
+  });
+
+  it('validates task images (local file & latest-image:N), blocks HTTPS URLs, and sanitizes paths', () => {
+    const imgPath = path.join(tmpDir, 'sample.png');
+    fs.writeFileSync(imgPath, TINY_PNG);
+
+    assert.throws(
+      () => store.createTask({ task: 'Bad url', images: ['https://example.com/a.png'] }),
+      /HTTPS URLs/,
+    );
+    assert.throws(
+      () => store.createTask({ task: 'Unresolved upload', images: ['latest-image:1'] }),
+      /Cannot resolve latest-image:1/,
+    );
+
+    store.recordRecentUploads([{ path: imgPath, name: 'sample.png', mtimeMs: Date.now() }]);
+    const task = store.createTask({
+      task: 'Inspect screenshot',
+      images: ['latest-image:1', imgPath],
+    });
+    assert.equal(task.images.length, 2);
+    assert.ok(task.imageToken.length >= 16);
+
+    // Client payload strips raw filePath and top-level imageToken
+    const safe = sanitizeTaskForClient(task);
+    assert.equal('imageToken' in safe, false);
+    assert.equal('filePath' in safe.images[0], false);
+    assert.equal(safe.images[0].token, task.imageToken);
+
+    // Token-gated image read succeeds with valid token and fails with bad token
+    const readOk = store.readTaskImage(task.id, task.imageToken, 0);
+    assert.equal(readOk.mimeType, 'image/png');
+    assert.equal(readOk.data.equals(TINY_PNG), true);
+    assert.equal(store.readTaskImage(task.id, 'wrong-token', 0), null);
   });
 
   it('validates empty task and empty answer', () => {
